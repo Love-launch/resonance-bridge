@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  LABEL_AI_SIMULATED,
   MAX_FREE_TEXT_CODE_POINTS,
   type ContentSummary,
   type PublicSegment,
@@ -34,7 +35,15 @@ export function App() {
           <h1>共鸣之桥 · Resonance Bridge</h1>
           <p className="subtitle">两人各持一半线索，用受限的沟通方式把桥搭过河。</p>
         </div>
-        <span className={`status status-${state.status}`}>{labelOfStatus(state.status)}</span>
+        <div className="header-side">
+          {/* 陪练局的标识常驻顶栏，不提供关闭入口（架构 §1.1 C-3） */}
+          {view?.peerStatus.ai && (
+            <span className="badge" data-testid="ai-header-badge">
+              {view.labels.aiSimulated}
+            </span>
+          )}
+          <span className={`status status-${state.status}`}>{labelOfStatus(state.status)}</span>
+        </div>
       </header>
 
       {view ? (
@@ -67,6 +76,18 @@ export function App() {
                   <span>允许自由文本（≤{MAX_FREE_TEXT_CODE_POINTS} 字，双方同规则）</span>
                 </label>
                 <p className="muted">关闭时只能用语句卡；开启后每一句都会先过入站检查。</p>
+                <button
+                  type="button"
+                  className="secondary"
+                  data-testid="create-ai-room"
+                  disabled={!selected}
+                  onClick={() => selected && room.createRoom(selected.id, name || "玩家", freeText, true)}
+                >
+                  和 AI 陪练开局
+                </button>
+                <p className="muted">
+                  陪练走本地规则引擎，不看你的线索；界面全程标注「AI 模拟，非真人」。
+                </p>
               </div>
               <div className="form">
                 <label htmlFor="code">6 位房间码</label>
@@ -115,7 +136,7 @@ export function App() {
           {view ? view.labels.simulatedNotice : "本场景为模拟推演，用于练习沟通方式，不是心理咨询。"}
         </p>
         <p className="muted">
-          AI 陪练标识（不可关闭）：<strong>{view ? view.labels.aiSimulated : "AI 模拟，非真人"}</strong>
+          AI 陪练标识（不可关闭）：<strong>{view ? view.labels.aiSimulated : LABEL_AI_SIMULATED}</strong>
         </p>
         <p className="muted">所有判定以服务端投影为准；界面只按投影里的动作白名单开放按钮。</p>
       </footer>
@@ -239,8 +260,9 @@ function Room({ view, state, room }: { view: RoleView; state: RoomState; room: U
           </div>
           <div>
             <dt>对方</dt>
-            <dd>
+            <dd data-testid="peer-status">
               {view.peerStatus.online ? "在线" : "离线"} · {view.peerStatus.ready ? "已就绪" : "未就绪"}
+              {view.peerStatus.ai && <span className="tag ai-tag">AI 模拟，非真人</span>}
             </dd>
           </div>
           <div>
@@ -329,11 +351,16 @@ function Room({ view, state, room }: { view: RoleView; state: RoomState; room: U
       {state.spoken.length > 0 && (
         <section className="card">
           <h2>对话记录</h2>
+          {view.peerStatus.ai && (
+            <p className="muted" data-testid="ai-transcript-badge">
+              本局对手是<strong>{view.labels.aiSimulated}</strong>，它的发言由本地规则引擎生成。
+            </p>
+          )}
           <ol className="transcript" aria-live="polite" aria-relevant="additions">
             {state.spoken.map((entry, index) => (
               <li key={`${entry.turn}-${index}`} data-testid={`spoken-${index}`}>
                 <span className={entry.from === "self" ? "who self" : "who peer"}>
-                  {entry.from === "self" ? "你" : "对方"}
+                  {entry.from === "self" ? "你" : view.peerStatus.ai ? "对方 · AI" : "对方"}
                 </span>
                 <span>{cardTextOf(view, entry.cardId) ?? entry.text ?? "（空发言）"}</span>
               </li>
@@ -345,6 +372,11 @@ function Room({ view, state, room }: { view: RoleView; state: RoomState; room: U
       {view.phase === "settled" && (
         <section className="card">
           <h2>复盘</h2>
+          {view.peerStatus.ai && (
+            <p className="muted" data-testid="ai-settle-badge">
+              本局对手为<strong>{view.labels.aiSimulated}</strong>：复盘只关于沟通方式，不评价你这个人。
+            </p>
+          )}
           {state.debrief ? (
             <div className="debrief">
               <p data-testid="debrief-prompt">{state.debrief.prompt}</p>

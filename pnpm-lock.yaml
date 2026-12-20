@@ -20,6 +20,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@rb/ai':
+        specifier: workspace:*
+        version: link:../../services/ai
       '@rb/content':
         specifier: workspace:*
         version: link:../../packages/content

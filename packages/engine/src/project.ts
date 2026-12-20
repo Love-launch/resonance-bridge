@@ -61,6 +61,7 @@ export function projectRoleView(
     peerStatus: {
       online: options.presence[peer] ?? false,
       ready: state.seats[peer]?.ready ?? false,
+      ai: state.aiRole === peer,
     },
     actions: ACTIONS_BY_PHASE[state.phase],
     statementCards: content.statementCards.map((card) => ({

@@ -42,6 +42,7 @@ export function createInitialState(
     roomId,
     contentId: content.id,
     freeTextEnabled: options.freeText === true,
+    aiRole: null,
     phase: "created",
     turn: 0,
     turnsLeft: content.turns ?? DEFAULT_TURNS,
@@ -60,6 +61,19 @@ export function createInitialState(
 export function joinSeat(state: GameState, role: Role, now: number): GameState {
   if (state.seats[role]) return state;
   return { ...state, seats: { ...state.seats, [role]: { ready: false, joinedAt: now } } };
+}
+
+/**
+ * 把某个座位交给 AI 陪练：直接入座并置为已就绪（AI 不需要“点准备”），
+ * 同时把 `aiRole` 记进权威状态，投影与回放都以它为准。
+ */
+export function seatAi(state: GameState, role: Role, now: number): GameState {
+  if (state.seats[role]) return state;
+  return {
+    ...state,
+    aiRole: role,
+    seats: { ...state.seats, [role]: { ready: true, joinedAt: now } },
+  };
 }
 
 export interface Solution {

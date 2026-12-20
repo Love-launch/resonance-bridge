@@ -34,7 +34,7 @@
 
 | `type` | 用途 | `payload` 要点 | 幂等键 | 允许阶段 |
 | --- | --- | --- | --- | --- |
-| `room.create` | 创建房间 | `contentId`、`displayName`、`freeText?`（房间级开关，默认 `false`） | `actionId` | 任意 |
+| `room.create` | 创建房间 | `contentId`、`displayName`、`freeText?`（房间级开关，默认 `false`）、`withAi?`（与规则陪练开局） | `actionId` | 任意 |
 | `room.join` | 加入房间 | `code`（6 位）、`displayName` | `actionId` | `created/ready` |
 | `room.leave` | 离开座位 | — | `actionId` | `created/ready/playing` |
 | `room.ready` | 座位就绪 | `ready: boolean` | `actionId` | `created/ready` |
@@ -110,6 +110,7 @@
 | `E_TEXT_REJECTED` | 422 | 内容未通过入站审核（固定中性文案） | 换一种说法再试 |
 | `E_TOO_LARGE` | 413 | 单帧消息超过体积上限 | 拆小消息，不要重试同一帧 |
 | `E_CONTENT_UNAVAILABLE` | 422 | 指定内容不存在或校验失败 | 换内容或联系维护者 |
+| `E_AI_UNAVAILABLE` | 503 | 陪练引擎未接入（`AI_ENGINE=hosted`） | 改用真人房间 |
 | `E_RATE_LIMITED` | 429 | 发言频率超限 | 退避后重试 |
 | `E_TIMEOUT` | 408 | 回合或房间超时 | 提示已结束 |
 | `E_INTERNAL` | 500 | 服务端内部错误 | 重试一次，仍失败则报告 |
@@ -147,7 +148,7 @@
 | `turnsLeft` | number | 剩余回合 |
 | `myClues` | array | **仅本方**线索，字段：`id`、`text`、`requiresEvidence`、可选 `constraint{segment, choice}` |
 | `publicSegments` | array | 六段公开进度：`index`、`choice`（未指定为 `null`）、`status`（`"pending"` \| `"confirmed"`）、`choices`（该段可选走法） |
-| `peerStatus` | object | `online`、`ready`；**不含**对方线索 |
+| `peerStatus` | object | `online`、`ready`、`ai`（该座位是否由 AI 陪练占据）；**不含**对方线索 |
 | `actions` | array | 当前可执行动作白名单 |
 | `statementCards` | array | 可用语句卡：`id`、`kind`（`question` \| `constraint` \| `ack`）、`text`、可选 `segments` |
 | `labels` | object | 固定文案：`aiSimulated`（`"AI 模拟，非真人"`）与 `simulatedNotice` |
@@ -155,6 +156,7 @@
 | `viewHash` | string | 该投影规范化 JSON 的 SHA-256 |
 
 `labels.aiSimulated` 存在即代表界面必须展示该标识；客户端**不得**提供隐藏开关。
+`peerStatus.ai` 为 `true` 时，顶栏、消息流与结算都必须常驻该标识（架构 §1.1 C-3、§10）。
 
 `publicSegments[].choices` 是段落的可选走法，属于**公开信息**（玩家本就要讨论每段用哪种材料）：
 线索只说明「哪个才是对的」，因此它仍只出现在本方 `myClues` 里，不会随 `choices` 泄漏。

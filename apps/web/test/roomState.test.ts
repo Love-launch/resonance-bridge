@@ -19,7 +19,7 @@ function makeView(overrides: Partial<RoleView> = {}): RoleView {
       status: "pending" as const,
       choices: ["stone", "sand"],
     })),
-    peerStatus: { online: true, ready: true },
+    peerStatus: { online: true, ready: true, ai: false },
     actions: ["comm.speak", "bridge.assign"],
     statementCards: [{ id: "card-ask-open", kind: "question", text: "你那边看到什么？" }],
     labels: { aiSimulated: "AI 模拟，非真人", simulatedNotice: "本场景为模拟推演，不是心理咨询。" },

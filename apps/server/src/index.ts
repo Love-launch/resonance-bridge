@@ -6,10 +6,12 @@
  * - `RB_DB`         SQLite 文件路径；不设置则用内存存储（事件不落盘）
  * - `RB_ROOM_TTL_MS` 空闲房间存活时间，默认 30 分钟
  * - `RB_SWEEP_MS`   回收扫描间隔，默认 60 秒
+ * - `AI_ENGINE`     陪练引擎，默认 `rule`（零费用）；`hosted` 未接入，AI 房间会被拒
  *
  * 不读取任何模型/云服务密钥：AI 陪练默认走规则引擎（见 services/ai）。
  */
 
+import { createCompanion, resolveEngine } from "@rb/ai";
 import { DEFAULT_ROOM_TTL_MS, GameServer } from "./core.js";
 import { createHttpServer } from "./http.js";
 import { MemoryStore, openSqliteStore } from "./store.js";
@@ -25,7 +27,8 @@ const roomTtlMs = positiveNumber(process.env.RB_ROOM_TTL_MS, DEFAULT_ROOM_TTL_MS
 const sweepMs = positiveNumber(process.env.RB_SWEEP_MS, 60_000);
 
 const store = dbPath ? await openSqliteStore(dbPath) : new MemoryStore();
-const game = new GameServer({ store, roomTtlMs });
+const aiEngine = resolveEngine(process.env.AI_ENGINE);
+const game = new GameServer({ store, roomTtlMs, aiCompanion: createCompanion(aiEngine) });
 const { http } = createHttpServer(game);
 
 const sweepTimer = setInterval(() => {
@@ -39,6 +42,9 @@ http.listen(port, () => {
   console.log(`[server] WebSocket: ws://localhost:${port}/ws  健康检查: /healthz`);
   console.log(`[server] 存储: ${dbPath ? `SQLite ${dbPath}` : "内存（RB_DB 未设置，事件不落盘）"}`);
   console.log(`[server] 房间空闲 ${Math.round(roomTtlMs / 1000)} 秒后回收，每 ${Math.round(sweepMs / 1000)} 秒扫描一次`);
+  console.log(
+    `[server] 陪练引擎: ${aiEngine}${aiEngine === "rule" ? "（本地规则，零费用）" : "（适配层未接入，AI 房间会被拒）"}`,
+  );
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

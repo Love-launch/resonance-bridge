@@ -32,7 +32,7 @@ export interface SegmentChoice {
 export interface UseRoom {
   state: RoomState;
   connect: () => void;
-  createRoom: (contentId: string, displayName: string, freeText?: boolean) => void;
+  createRoom: (contentId: string, displayName: string, freeText?: boolean, withAi?: boolean) => void;
   joinRoom: (code: string, displayName: string) => void;
   setReady: (ready: boolean) => void;
   startRoom: () => void;
@@ -104,13 +104,13 @@ export function useRoom(url: string = serverUrl()): UseRoom {
   );
 
   const createRoom = useCallback(
-    (contentId: string, displayName: string, freeText = false) => {
+    (contentId: string, displayName: string, freeText = false, withAi = false) => {
       send({
         v: PROTOCOL_VERSION,
         type: "room.create",
         id: ulid(),
         ts: Date.now(),
-        payload: { actionId: actionId("create"), contentId, displayName, freeText },
+        payload: { actionId: actionId("create"), contentId, displayName, freeText, withAi },
       });
     },
     [send],

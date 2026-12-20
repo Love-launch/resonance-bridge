@@ -59,11 +59,11 @@ describe("客户端动作", () => {
     expect(ok.ok).toBe(true);
   });
 
-  it("room.create 可带房间级 freeText 开关", () => {
+  it("room.create 可带房间级 freeText 开关与 AI 陪练开关", () => {
     const result = parseClientMessage({
       ...envelope,
       type: "room.create",
-      payload: { actionId: "act-0005-x", contentId: "bridge-01", displayName: "玩家A", freeText: true },
+      payload: { actionId: "act-0005-x", contentId: "bridge-01", displayName: "玩家A", freeText: true, withAi: true },
     });
     expect(result.ok).toBe(true);
   });
@@ -133,6 +133,13 @@ describe("投影 RoleView", () => {
     const { scene: _scene, ...withoutScene } = view;
     expect(parseRoleView(withoutScene).ok).toBe(false);
     expect(parseRoleView({ ...view, scene: { id: "Bridge-01", title: "涨水的河" } }).ok).toBe(false);
+  });
+
+  it("对方状态必须带 ai 标记，缺了就被拒", () => {
+    const view = makeRoleView();
+    const { ai: _ai, ...peerWithoutAi } = view.peerStatus;
+    expect(parseRoleView({ ...view, peerStatus: peerWithoutAi }).ok).toBe(false);
+    expect(parseRoleView({ ...view, peerStatus: { ...view.peerStatus, ai: true } }).ok).toBe(true);
   });
 });
 

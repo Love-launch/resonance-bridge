@@ -28,7 +28,7 @@ export function makeRoleView(overrides: Partial<RoleView> = {}): RoleView {
       status: "pending" as const,
       choices: ["stone", "sand"],
     })),
-    peerStatus: { online: true, ready: true },
+    peerStatus: { online: true, ready: true, ai: false },
     actions: ["comm.speak", "bridge.assign"],
     statementCards: [{ id: "card-ask-clue", kind: "question", text: "你那边看到什么？" }],
     labels: {
