@@ -369,7 +369,7 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 | 层 | 工具 | 必须覆盖 |
 | --- | --- | --- |
 | 单元 | Vitest | 引擎状态机、计分重算、规范化 JSON 与哈希 |
-| 契约 | Zod + 快照 | 动作/事件/投影的 schema 稳定性 |
+| 契约 | Zod + 快照 + 文档对拍 | 动作/事件/投影的 schema 稳定性；`apps/server/test/contract.test.ts` 校验文档里的错误码表与阈值（48 字 / 8 KiB / 30 分钟 / 限流）与代码常量一致 |
 | 隔离 | `packages/testkit` | 投影白名单、泄漏扫描、负例必红 |
 | 集成 | 内存传输 | 房间生命周期、断线重连、幂等补发 |
 | 端到端 | Playwright（阶段四已接入 CI 的 `e2e` job） | 双浏览器一局、场景选择、自由文本与审核、AI 陪练整局、可访问性、标识与声明（`compliance.spec.ts`） |
@@ -385,7 +385,7 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 | --- | --- | --- |
 | 一（已完成） | `hygiene`、`secrets` | 零依赖；路径红线、声明齐全、gitleaks |
 | 二（已完成） | 以上 + `typecheck`、`test:engine`、`test:isolation` | 引入 workspace 后开启；`typecheck` 先构建再检查；W2-1 追加 `test:ai` |
-| 三（已完成） | 以上 + `schema:content`、`protocol:contract`、`test:server`、`test:web` | 内容、协议、服务端与客户端测试都进入门禁 |
+| 三（已完成） | 以上 + `schema:content`、`protocol:contract`、`test:server`、`test:web`、`test:content`（W5-7） | 内容、协议、服务端与客户端测试都进入门禁；所有包的 `test` 脚本不再带 `--passWithNoTests`，空测试集直接判红 |
 | 四（当前） | 以上 + `e2e`（双浏览器） | 端到端在 PR 与 `main` 的 push 上都跑，不允许 skip |
 
 `secrets` 的扫描范围按事件区分：PR 扫 `base..HEAD`（只对本 PR 引入的提交负责），
