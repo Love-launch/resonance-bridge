@@ -42,7 +42,19 @@ export function App() {
               {view.labels.aiSimulated}
             </span>
           )}
-          <span className={`status status-${state.status}`}>{labelOfStatus(state.status)}</span>
+          <span className={`status status-${state.status}`} data-testid="conn-status">
+            {labelOfStatus(state.status)}
+          </span>
+          {/* 重连入口常驻顶栏：断线后不用回入口页，点一下就能凭凭证找回座位 */}
+          <button
+            type="button"
+            className="small secondary"
+            data-testid="reconnect"
+            onClick={room.connect}
+            disabled={state.status === "connecting"}
+          >
+            重新连接
+          </button>
         </div>
       </header>
 
@@ -109,12 +121,7 @@ export function App() {
               </div>
             </div>
             {state.status === "closed" && (
-              <p className="warn">
-                与服务端的连接已断开。
-                <button type="button" className="link" onClick={room.connect}>
-                  重新连接
-                </button>
-              </p>
+              <p className="warn">与服务端的连接已断开，点顶栏「重新连接」即可恢复。</p>
             )}
           </section>
           <HelpPanel />
