@@ -66,6 +66,8 @@ export const publicSegmentSchema = z.strictObject({
   index: segmentIndex,
   choice: choiceKey.nullable(),
   status: z.enum(["pending", "confirmed"]),
+  /** 该段可选走法。属于公开信息：没有它客户端无法提交桥梁。 */
+  choices: z.array(choiceKey).min(1).max(6),
 });
 
 export const peerStatusSchema = z.strictObject({

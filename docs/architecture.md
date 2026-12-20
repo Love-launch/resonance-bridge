@@ -303,7 +303,7 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 | 契约 | Zod + 快照 | 动作/事件/投影的 schema 稳定性 |
 | 隔离 | `packages/testkit` | 投影白名单、泄漏扫描、负例必红 |
 | 集成 | 内存传输 | 房间生命周期、断线重连、幂等补发 |
-| 端到端 | Playwright（W3 起） | 双浏览器完成一局 |
+| 端到端 | Playwright（W2 已具备，CI 阶段四接入） | 双浏览器各连一条连接完成一局 |
 | 回放 | `pnpm sim` | 事件流重算与快照一致 |
 
 测试数据的硬规则：全部为构造值，不含真实对话；涉及玩家的名称一律使用 `玩家A`/`玩家B`。

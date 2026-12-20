@@ -15,6 +15,7 @@ function makeView(overrides: Partial<RoleView> = {}): RoleView {
       index: index + 1,
       choice: null,
       status: "pending" as const,
+      choices: ["stone", "sand"],
     })),
     peerStatus: { online: true, ready: true },
     actions: ["comm.speak", "bridge.assign"],
@@ -25,18 +26,24 @@ function makeView(overrides: Partial<RoleView> = {}): RoleView {
   return { ...base, ...overrides, viewHash: computeViewHash({ ...base, ...overrides }) };
 }
 
-function envelope(type: string, payload: Record<string, unknown>) {
-  return { v: PROTOCOL_VERSION, type, id: ULID, ts: 1_766_000_000_000, payload };
+function envelope(type: string, payload: Record<string, unknown>, roomId?: string) {
+  return { v: PROTOCOL_VERSION, type, id: ULID, ts: 1_766_000_000_000, ...(roomId ? { roomId } : {}), payload };
 }
 
 describe("客户端投影归约", () => {
-  it("room.created 记录房间码与凭证", () => {
+  it("room.created 记录房间码、房间标识与凭证", () => {
     const next = applyServerEvent(
       initialState,
       envelope("room.created", { code: "ABC123", roomId: "rb_room_demo01", credential: `rb_sess_${"z".repeat(24)}` }),
     );
     expect(next.code).toBe("ABC123");
+    expect(next.roomId).toBe("rb_room_demo01");
     expect(next.credential).toContain("rb_sess_");
+  });
+
+  it("从信封捕获 roomId：加入方没有 room.created 也能拿到", () => {
+    const next = applyServerEvent(initialState, envelope("view.sync", { view: makeView() }, "rb_room_demo01"));
+    expect(next.roomId).toBe("rb_room_demo01");
   });
 
   it("view.sync 落地投影并校验哈希", () => {
@@ -74,5 +81,45 @@ describe("客户端投影归约", () => {
     const next = applyServerEvent(initialState, { type: "view.sync", payload: { view: { role: "a" } } });
     expect(next.view).toBeNull();
     expect(next.errors[0]).toContain("不符合协议");
+  });
+
+  it("comm.spoken 进入对话记录，并保留 from 与 cardId", () => {
+    let state = applyServerEvent(
+      initialState,
+      envelope("comm.spoken", { from: "peer", mode: "card", cardId: "card-say-1", turn: 2 }),
+    );
+    state = applyServerEvent(state, envelope("comm.spoken", { from: "self", mode: "text", text: "我这边第一段是石料", turn: 3 }));
+    expect(state.spoken).toHaveLength(2);
+    expect(state.spoken[0]).toMatchObject({ from: "peer", cardId: "card-say-1" });
+    expect(state.spoken[1]).toMatchObject({ from: "self", text: "我这边第一段是石料" });
+  });
+
+  it("room.seatChanged 记录双方就绪状态", () => {
+    const next = applyServerEvent(
+      initialState,
+      envelope("room.seatChanged", {
+        seats: [
+          { role: "a", ready: true, online: true },
+          { role: "b", ready: false, online: true },
+        ],
+      }),
+    );
+    expect(next.seats).toEqual({ a: true, b: false });
+  });
+
+  it("debrief.ready 保存复盘文案", () => {
+    const next = applyServerEvent(
+      initialState,
+      envelope("debrief.ready", {
+        debrief: {
+          prompt: "回看这一局：哪一句约束最先被说清？",
+          observations: [
+            { dimension: "information-sharing", text: "前三个段落都由上游一侧先给出条件" },
+            { dimension: "confirmation", text: "复述集中在第四段与第六段" },
+          ],
+        },
+      }),
+    );
+    expect(next.debrief?.observations).toHaveLength(2);
   });
 });

@@ -35,6 +35,7 @@ export function projectRoleView(
   options: ProjectOptions,
 ): RoleView {
   const peer = peerOf(role);
+  const choicesOf = new Map(content.bridge.segments.map((segment) => [segment.index, segment.choices]));
 
   const base: Omit<RoleView, "viewHash"> = {
     role,
@@ -53,6 +54,7 @@ export function projectRoleView(
       index: segment.index,
       choice: segment.choice,
       status: segment.status,
+      choices: choicesOf.get(segment.index) ?? [],
     })),
     peerStatus: {
       online: options.presence[peer] ?? false,

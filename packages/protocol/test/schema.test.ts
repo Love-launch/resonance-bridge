@@ -106,6 +106,17 @@ describe("投影 RoleView", () => {
     const shortSegments = makeRoleView({ publicSegments: [] });
     expect(parseRoleView(shortSegments).ok).toBe(false);
   });
+
+  it("段落必须带可选走法（choices），否则客户端无法提交", () => {
+    const view = makeRoleView();
+    const [first] = view.publicSegments;
+    if (!first) throw new Error("夹具缺少段落");
+    const { choices: _omitted, ...withoutChoices } = first;
+    expect(parseRoleView({ ...view, publicSegments: [withoutChoices, ...view.publicSegments.slice(1)] }).ok).toBe(false);
+    expect(parseRoleView({ ...view, publicSegments: [{ ...first, choices: [] }, ...view.publicSegments.slice(1)] }).ok).toBe(
+      false,
+    );
+  });
 });
 
 describe("服务端事件", () => {
