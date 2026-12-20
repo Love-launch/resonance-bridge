@@ -268,6 +268,8 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 - **备份**：单机 SQLite 文件复制即可；备份产物不入仓库（见 `.gitignore`）。
 - **计数契约**：`count(room_id)` 必须等于该房间最后一条事件的 `seq`。多实例之前用它做落盘断言
   （`apps/server/test/store.test.ts` 在真实临时文件上验证，关库重开后仍一致）。
+- **归属**：事件日志跨进程存在，但**房间**（内存状态、房间码索引、凭证索引）属于创建它的进程。
+  因此当前只支持单实例，边界见 [deployment.md](deployment.md)。
 
 ---
 
@@ -371,6 +373,9 @@ PLAYWRIGHT_CHROMIUM_PATH=/opt/google/chrome/chrome PLAYWRIGHT_NO_SANDBOX=1 pnpm 
 - 语义化版本；0.x 期内破坏性变更允许，但必须升次版本号并在 CHANGELOG 说明。
 - 协议版本（信封 `v`）与产品版本分离，各自演进。
 - 部署环境：`staging` 与 `production` 两个 Environment；密钥只以 Environment secret 形式存在。
+- **部署形态只有单实例**（一个服务端进程 + 一个 SQLite 文件）：房间归属在进程内存，
+  房间码不是路由键，也不共享；多实例暂不支持，前置条件与运维红线见
+  [deployment.md](deployment.md)。
 - 回滚以“上一个可运行镜像 + 事件日志兼容”为准；不做反向数据迁移（事件只追加）。
 
 ---
