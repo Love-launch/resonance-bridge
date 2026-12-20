@@ -310,12 +310,15 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 
 | 阶段 | 必过检查 | 说明 |
 | --- | --- | --- |
-| 一（当前） | `hygiene`、`secrets` | 零依赖；路径红线、声明齐全、gitleaks 全历史 |
-| 二（W1） | 以上 + `typecheck`、`test:engine`、`test:isolation` | 引入 workspace 后开启 |
+| 一（已完成） | `hygiene`、`secrets` | 零依赖；路径红线、声明齐全、gitleaks |
+| 二（当前） | 以上 + `typecheck`、`test:engine`、`test:isolation` | 引入 workspace 后开启；`typecheck` 先构建再检查 |
 | 三（W2） | 以上 + `schema:content`、`protocol:contract` | 内容与协议进入门禁 |
 | 四（W3） | 以上 + `e2e`（单浏览器双上下文） | 端到端只在 PR 上跑 |
 
-`strict_required_status_checks_policy`（要求分支最新）在阶段二之后再评估，
+`secrets` 的扫描范围按事件区分：PR 扫 `base..HEAD`（只对本 PR 引入的提交负责），
+`main` 的 push 扫全历史兜底。理由见 [decisions/0002-gitleaks-scope.md](decisions/0002-gitleaks-scope.md)。
+
+`strict_required_status_checks_policy`（要求分支最新）在阶段三之后再评估，
 避免每个 PR 强制 rebase 造成的排队。
 
 ---
@@ -347,4 +350,5 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 | --- | --- | --- |
 | D5 | 沟通模式：双人联机 + 受限表达 | [decisions/0001-communication-mode.md](decisions/0001-communication-mode.md) |
 | D14 | 许可：MIT | [LICENSE](../LICENSE) |
+| — | CI 的 gitleaks 扫描范围 | [decisions/0002-gitleaks-scope.md](decisions/0002-gitleaks-scope.md) |
 | — | 新决策请复制 [decisions/0000-template.md](decisions/0000-template.md) | — |
