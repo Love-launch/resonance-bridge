@@ -321,7 +321,7 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 | 契约 | Zod + 快照 | 动作/事件/投影的 schema 稳定性 |
 | 隔离 | `packages/testkit` | 投影白名单、泄漏扫描、负例必红 |
 | 集成 | 内存传输 | 房间生命周期、断线重连、幂等补发 |
-| 端到端 | Playwright（W2 已具备，CI 阶段四接入） | 双浏览器各连一条连接完成一局 |
+| 端到端 | Playwright（阶段四已接入 CI 的 `e2e` job） | 双浏览器各连一条连接完成一局 |
 | 回放 | `pnpm sim` | 事件流重算与快照一致 |
 
 测试数据的硬规则：全部为构造值，不含真实对话；涉及玩家的名称一律使用 `玩家A`/`玩家B`。
@@ -334,13 +334,29 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 | --- | --- | --- |
 | 一（已完成） | `hygiene`、`secrets` | 零依赖；路径红线、声明齐全、gitleaks |
 | 二（已完成） | 以上 + `typecheck`、`test:engine`、`test:isolation` | 引入 workspace 后开启；`typecheck` 先构建再检查；W2-1 追加 `test:ai` |
-| 三（当前） | 以上 + `schema:content`、`protocol:contract`、`test:server`、`test:web` | 内容、协议、服务端与客户端测试都进入门禁 |
-| 四（W3） | 以上 + `e2e`（双浏览器） | 端到端只在 PR 上跑 |
+| 三（已完成） | 以上 + `schema:content`、`protocol:contract`、`test:server`、`test:web` | 内容、协议、服务端与客户端测试都进入门禁 |
+| 四（当前） | 以上 + `e2e`（双浏览器） | 端到端在 PR 与 `main` 的 push 上都跑，不允许 skip |
 
 `secrets` 的扫描范围按事件区分：PR 扫 `base..HEAD`（只对本 PR 引入的提交负责），
 `main` 的 push 扫全历史兜底。理由见 [decisions/0002-gitleaks-scope.md](decisions/0002-gitleaks-scope.md)。
 
-`strict_required_status_checks_policy`（要求分支最新）在阶段三之后再评估，
+### 13.1 `e2e` job 的两个现实约束
+
+| 约束 | 做法 |
+| --- | --- |
+| 浏览器来源 | 由 `pnpm --filter @rb/web exec playwright install --with-deps chromium` 在 job 内安装，不用 runner 预装的 Chrome，也不设 `PLAYWRIGHT_CHROMIUM_PATH`（那是本机指向系统 chrome 的开关） |
+| 双进程端口 | `webServer` 起两个真实进程：权威服务端（8787，内存存储）与 Vite（5173，`--strictPort`）。`reuseExistingServer` 仅在非 CI 下为真；CI 下端口被占即失败，避免悄悄复用旧进程造成假绿 |
+
+`e2e` 是独立 job：耗时最长、失败原因单一，单独一条检查比塞进 `test:web` 更好定位。
+它必须在 PR 与 `main` 上都跑，并作为 `main` 的必过检查；分支保护里的 required check 名称固定为 `e2e`。
+
+本机复现（只用系统 chrome 时）：
+
+```bash
+PLAYWRIGHT_CHROMIUM_PATH=/opt/google/chrome/chrome PLAYWRIGHT_NO_SANDBOX=1 pnpm test:e2e
+```
+
+`strict_required_status_checks_policy`（要求分支最新）在阶段四稳定后再评估，
 避免每个 PR 强制 rebase 造成的排队。
 
 ---

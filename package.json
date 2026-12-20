@@ -19,6 +19,7 @@
     "protocol:contract": "pnpm --filter @rb/protocol build && pnpm --filter @rb/protocol test",
     "test:server": "pnpm --filter @rb/server... build && pnpm --filter @rb/server test",
     "test:web": "pnpm --filter @rb/protocol build && pnpm --filter @rb/web test",
+    "test:e2e": "pnpm --filter @rb/web test:e2e",
     "schema:content": "pnpm --filter @rb/content validate",
     "dev:server": "pnpm --filter @rb/server dev",
     "dev:web": "pnpm --filter @rb/web dev"
