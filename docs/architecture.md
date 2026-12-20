@@ -329,9 +329,9 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 | 阶段 | 必过检查 | 说明 |
 | --- | --- | --- |
 | 一（已完成） | `hygiene`、`secrets` | 零依赖；路径红线、声明齐全、gitleaks |
-| 二（当前） | 以上 + `typecheck`、`test:engine`、`test:isolation` | 引入 workspace 后开启；`typecheck` 先构建再检查 |
-| 三（W2） | 以上 + `schema:content`、`protocol:contract` | 内容与协议进入门禁 |
-| 四（W3） | 以上 + `e2e`（单浏览器双上下文） | 端到端只在 PR 上跑 |
+| 二（已完成） | 以上 + `typecheck`、`test:engine`、`test:isolation` | 引入 workspace 后开启；`typecheck` 先构建再检查；W2-1 追加 `test:ai` |
+| 三（当前） | 以上 + `schema:content`、`protocol:contract`、`test:server`、`test:web` | 内容、协议、服务端与客户端测试都进入门禁 |
+| 四（W3） | 以上 + `e2e`（双浏览器） | 端到端只在 PR 上跑 |
 
 `secrets` 的扫描范围按事件区分：PR 扫 `base..HEAD`（只对本 PR 引入的提交负责），
 `main` 的 push 扫全历史兜底。理由见 [decisions/0002-gitleaks-scope.md](decisions/0002-gitleaks-scope.md)。

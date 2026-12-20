@@ -32,17 +32,22 @@
 
 ## 开发
 
-> 当前处于 **W1 实现阶段**：workspace 骨架已建立，核心包按工作包逐个落地（0.x 期不承诺协议兼容）。
+> 当前处于 **W2 实现阶段**：包与门禁已齐（CI 阶段三），玩法动作在双浏览器端到端里可跑通（0.x 期不承诺协议兼容）。
 
 ```bash
 pnpm install      # 安装 workspace 依赖（Node >= 22）
 pnpm typecheck    # 全仓类型检查
 pnpm build        # 全仓构建
 pnpm test         # 全仓单测
-pnpm schema:content  # 场景内容校验（schema + 跨字段规则）
-pnpm dev:server   # 权威服务端（PORT / RB_DB 见 apps/server）
+pnpm schema:content   # 场景内容校验（schema + 跨字段规则）
+pnpm protocol:contract # 协议契约测试
+pnpm test:server      # 服务端测试（含 TTL / 限流 / 落盘计数）
+pnpm test:web         # 客户端归约与哈希校验测试
+pnpm dev:server   # 权威服务端（PORT / RB_DB / RB_ROOM_TTL_MS 见 apps/server）
 pnpm dev:web      # 客户端（VITE_WS_URL 见 apps/web）
 ```
+
+双浏览器端到端：`pnpm --filter @rb/web test:e2e`（需要本机 Chrome；用法见 [apps/web/README.md](apps/web/README.md)）。
 
 包结构：`packages/{protocol,engine,content,testkit}`、`apps/{server,web}`、`services/ai`。
 架构与协议基线见 [docs/architecture.md](docs/architecture.md) 与 [docs/protocol.md](docs/protocol.md)。
