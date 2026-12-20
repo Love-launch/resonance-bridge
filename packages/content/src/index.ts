@@ -1,10 +1,60 @@
 /**
- * @rb/content —— 场景内容的存放与校验。
+ * 内容加载：读取 `packages/content/content/*.json`，校验后转成引擎侧结构。
  *
- * 所有内容均为 SIMULATED（模拟推演），不对应任何真实个案。
- * 阶段一（W1-0）只建立包骨架；W1-6 填充 schema 校验与首个场景。
+ * 本包不做 IO 之外的判断，也不参与判定 —— 判定一律在 `packages/engine`。
  */
 
-/** 面向玩家的模拟推演声明，供界面与文档复用。 */
-export const SIMULATED_NOTICE =
-  "本场景为模拟推演，用于练习沟通方式，不是心理咨询，也不用于任何评估或诊断。" as const;
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { toEngineContent, type ContentDocument, type EngineContentLike } from "./types.js";
+import { validateDocument } from "./validate.js";
+
+export * from "./types.js";
+export { validateDocument, SCHEMA_PATH } from "./validate.js";
+export type { ValidationResult } from "./validate.js";
+
+export const CONTENT_DIR = fileURLToPath(new URL("../content/", import.meta.url));
+
+export function listContentIds(dir: string = CONTENT_DIR): string[] {
+  return readdirSync(dir)
+    .filter((name) => name.endsWith(".json"))
+    .map((name) => name.replace(/\.json$/, ""))
+    .sort();
+}
+
+export interface LoadedContent {
+  id: string;
+  document: ContentDocument;
+  content: EngineContentLike;
+}
+
+export type LoadResult = { ok: true; value: LoadedContent } | { ok: false; errors: string[] };
+
+export function loadContent(id: string, dir: string = CONTENT_DIR): LoadResult {
+  const path = `${dir}${id}.json`;
+  let raw: string;
+  try {
+    raw = readFileSync(path, "utf8");
+  } catch {
+    return { ok: false, errors: [`找不到内容文件：${path}`] };
+  }
+
+  let document: ContentDocument;
+  try {
+    document = JSON.parse(raw) as ContentDocument;
+  } catch (error) {
+    return { ok: false, errors: [`JSON 解析失败：${(error as Error).message}`] };
+  }
+
+  const validation = validateDocument(document);
+  if (!validation.ok) return { ok: false, errors: validation.errors };
+  if (document.id !== id) {
+    return { ok: false, errors: [`文件 id 与内容 id 不一致：${id} vs ${document.id}`] };
+  }
+
+  return { ok: true, value: { id, document, content: toEngineContent(document) } };
+}
+
+export function loadAllContent(dir: string = CONTENT_DIR): Array<{ id: string; result: LoadResult }> {
+  return listContentIds(dir).map((id) => ({ id, result: loadContent(id, dir) }));
+}

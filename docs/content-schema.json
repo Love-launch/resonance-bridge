@@ -63,6 +63,12 @@
           "minimum": 5,
           "maximum": 30
         },
+        "turns": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 20,
+          "description": "回合上限；省略时用协议默认值。发言消耗回合，用尽即判未完成。"
+        },
         "notice": {
           "type": "string",
           "minLength": 8,
@@ -137,6 +143,16 @@
           "type": "boolean",
           "default": false,
           "description": "为 true 时，玩家使用该线索前必须说明依据，避免猜对即得分。"
+        },
+        "constraint": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "结构性约束：该段落只能选这个走法。服务端据此推导唯一解，因此每个段落必须恰好被一条线索约束（跨角色校验，由 packages/content 与 packages/engine 共同保证）。",
+          "required": ["segment", "choice"],
+          "properties": {
+            "segment": { "type": "integer", "minimum": 1, "maximum": 6 },
+            "choice": { "type": "string", "pattern": "^[a-z0-9-]{2,24}$" }
+          }
         },
         "tags": {
           "type": "array",
