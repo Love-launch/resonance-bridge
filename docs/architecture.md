@@ -375,7 +375,7 @@ CFJ 规则或字段任何漂移都会让它变红。
 | 契约 | Zod + 快照 + 文档对拍 | 动作/事件/投影的 schema 稳定性；`apps/server/test/contract.test.ts` 校验文档里的错误码表与阈值（48 字 / 8 KiB / 30 分钟 / 限流）与代码常量一致 |
 | 隔离 | `packages/testkit` | 投影白名单、泄漏扫描、负例必红 |
 | 集成 | 内存传输 | 房间生命周期、断线重连、幂等补发 |
-| 端到端 | Playwright（阶段四已接入 CI 的 `e2e` job） | 双浏览器一局、场景选择、自由文本与审核、AI 陪练整局、可访问性、标识与声明（`compliance.spec.ts`）、**界面级信息隔离**（`isolation.spec.ts`：两侧正文都不含对方线索原文）、断线重连（`reconnect.spec.ts`） |
+| 端到端 | Playwright（阶段四已接入 CI 的 `e2e` job） | 双浏览器一局、场景选择、自由文本与审核、AI 陪练整局、可访问性、标识与声明（`compliance.spec.ts`）、**帧层 + 界面级信息隔离**（`isolation.spec.ts`：`addInitScript` 记录入站 WebSocket 帧，两侧帧原文与页面正文都不含对方线索）、断线重连（`reconnect.spec.ts`） |
 | 回放 | `pnpm sim` | 事件流重算与快照一致 |
 
 测试数据的硬规则：全部为构造值，不含真实对话；涉及玩家的名称一律使用 `玩家A`/`玩家B`。
