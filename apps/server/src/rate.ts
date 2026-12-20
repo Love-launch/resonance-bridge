@@ -15,8 +15,15 @@ export interface RateLimitRule {
 /** 全局动作上限：连点、脚本重放都会撞到。 */
 export const DEFAULT_ACTION_RULE: RateLimitRule = { limit: 30, windowMs: 10_000 };
 
-/** 发言上限：比动作更紧，保证对话节奏不是“机枪式”的。 */
-export const DEFAULT_SPEAK_RULE: RateLimitRule = { limit: 3, windowMs: 10_000 };
+/**
+ * 发言上限：抑制刷屏，但不能卡住正常对局。
+ *
+ * 一个场景最多 8 张语句卡，整局上限 10~12 回合；实测整局里单侧会连续发 6 张
+ * （三条线索 + 三次追问/复述），旧的 3 次/10 秒会把第 4 张卡直接拒掉。
+ * 取 6 次/10 秒：覆盖正常连发，同时把脚本刷屏压到 0.6 次/秒。
+ * 依据见 `docs/decisions/0004-rate-limit-ttl-calibration.md`。
+ */
+export const DEFAULT_SPEAK_RULE: RateLimitRule = { limit: 6, windowMs: 10_000 };
 
 export class RateLimiter {
   private readonly hits = new Map<string, number[]>();
