@@ -1,0 +1,87 @@
+{
+  "schemaVersion": "2020-12",
+  "contentVersion": "1.0.0",
+  "id": "bridge-05",
+  "title": "节日的桥",
+  "simulated": true,
+  "audience": "general-adult",
+  "meta": {
+    "language": "zh-CN",
+    "estimatedMinutes": 12,
+    "turns": 10,
+    "notice": "本场景为模拟推演，用于练习沟通方式，不是心理咨询，也不用于任何评估或诊断。",
+    "tags": ["communication", "cooperation", "celebration"]
+  },
+  "roles": {
+    "a": {
+      "roleLabel": "东岸一侧",
+      "clues": [
+        {
+          "id": "clue-a-1",
+          "text": "第一段要立得住两边的门柱",
+          "constraint": { "segment": 1, "choice": "stone" }
+        },
+        {
+          "id": "clue-a-2",
+          "text": "第三段要铺成能走人的平面",
+          "constraint": { "segment": 3, "choice": "plank" }
+        },
+        {
+          "id": "clue-a-3",
+          "text": "第五段要轻，能被风吹起来",
+          "requiresEvidence": true,
+          "constraint": { "segment": 5, "choice": "cloth" }
+        }
+      ]
+    },
+    "b": {
+      "roleLabel": "西岸一侧",
+      "clues": [
+        {
+          "id": "clue-b-1",
+          "text": "第二段要拱起来，一块压一块",
+          "constraint": { "segment": 2, "choice": "brick" }
+        },
+        {
+          "id": "clue-b-2",
+          "text": "第四段要通电，还得挂得住灯",
+          "constraint": { "segment": 4, "choice": "wire" }
+        },
+        {
+          "id": "clue-b-3",
+          "text": "第六段要收个尾，能写上字",
+          "constraint": { "segment": 6, "choice": "wood" }
+        }
+      ]
+    }
+  },
+  "statementCards": [
+    { "id": "card-ask-open", "kind": "question", "text": "你那边看到什么？" },
+    { "id": "card-ask-clue", "kind": "question", "text": "这一段你有线索吗？" },
+    { "id": "card-ask-split", "kind": "question", "text": "我们怎么分工确认？" },
+    { "id": "card-say-1", "kind": "constraint", "text": "我这边第一段要立得住" },
+    { "id": "card-say-2", "kind": "constraint", "text": "第三段要能走人" },
+    { "id": "card-say-3", "kind": "constraint", "text": "第五段要能被吹起来" },
+    { "id": "card-echo-1", "kind": "ack", "text": "复述：第二段是拱起来的？" },
+    { "id": "card-echo-2", "kind": "ack", "text": "我确认一下：第四段要通电" }
+  ],
+  "bridge": {
+    "segmentCount": 6,
+    "segments": [
+      { "index": 1, "choices": ["stone", "clay"] },
+      { "index": 2, "choices": ["brick", "bamboo"] },
+      { "index": 3, "choices": ["plank", "steel"] },
+      { "index": 4, "choices": ["wire", "rope"] },
+      { "index": 5, "choices": ["cloth", "paper"] },
+      { "index": 6, "choices": ["wood", "ice"] }
+    ]
+  },
+  "debrief": {
+    "prompt": "回看你们刚才的沟通方式，不评价自己，只描述发生了什么。",
+    "observations": [
+      { "dimension": "information-sharing", "text": "先说是装上去还是铺上去，能把材料范围和对方对齐" },
+      { "dimension": "confirmation", "text": "把「要通电」这类条件复述一次，能避免只记住灯的样式" },
+      { "dimension": "pacing", "text": "结尾那段留一次确认，比最后赶着提交更稳" }
+    ]
+  }
+}

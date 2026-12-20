@@ -147,7 +147,7 @@
         "constraint": {
           "type": "object",
           "additionalProperties": false,
-          "description": "结构性约束：该段落只能选这个走法。服务端据此推导唯一解，因此每个段落必须恰好被一条线索约束（跨角色校验，由 packages/content 与 packages/engine 共同保证）。",
+          "description": "结构性约束：该段落只能选这个走法。服务端据此推导唯一解，因此每个段落必须恰好被一条线索约束（跨角色校验，由 packages/content 与 packages/engine 共同保证）；且每个角色至少有 3 段必须依赖对方的线索才能确定，避免一方独解。",
           "required": ["segment", "choice"],
           "properties": {
             "segment": { "type": "integer", "minimum": 1, "maximum": 6 },
