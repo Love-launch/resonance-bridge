@@ -6,12 +6,20 @@
   "description": "共鸣之桥客户端：只消费角色投影的只读房间页",
   "license": "MIT",
   "scripts": {
-    "build": "tsc -p tsconfig.json --noEmit",
+    "build": "vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "dev": "vite"
   },
   "dependencies": {
-    "@rb/protocol": "workspace:*"
+    "@rb/protocol": "workspace:*",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.0.4",
+    "vite": "^7.1.12"
   }
 }

@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { computeViewHash, omitKey, PROTOCOL_VERSION, type RoleView } from "@rb/protocol";
+import { applyServerEvent, initialState, verifyViewHash } from "../src/roomState.js";
+
+const ULID = "01JBR1DGE" + "0".repeat(17);
+
+function makeView(overrides: Partial<RoleView> = {}): RoleView {
+  const base: Omit<RoleView, "viewHash"> = {
+    role: "a",
+    phase: "playing",
+    turn: 1,
+    turnsLeft: 9,
+    myClues: [{ id: "clue-a-1", text: "第一段只有石料能承重", requiresEvidence: false }],
+    publicSegments: Array.from({ length: 6 }, (_, index) => ({
+      index: index + 1,
+      choice: null,
+      status: "pending" as const,
+    })),
+    peerStatus: { online: true, ready: true },
+    actions: ["comm.speak", "bridge.assign"],
+    statementCards: [{ id: "card-ask-open", kind: "question", text: "你那边看到什么？" }],
+    labels: { aiSimulated: "AI 模拟，非真人", simulatedNotice: "本场景为模拟推演，不是心理咨询。" },
+    seq: 3,
+  };
+  return { ...base, ...overrides, viewHash: computeViewHash({ ...base, ...overrides }) };
+}
+
+function envelope(type: string, payload: Record<string, unknown>) {
+  return { v: PROTOCOL_VERSION, type, id: ULID, ts: 1_766_000_000_000, payload };
+}
+
+describe("客户端投影归约", () => {
+  it("room.created 记录房间码与凭证", () => {
+    const next = applyServerEvent(
+      initialState,
+      envelope("room.created", { code: "ABC123", roomId: "rb_room_demo01", credential: `rb_sess_${"z".repeat(24)}` }),
+    );
+    expect(next.code).toBe("ABC123");
+    expect(next.credential).toContain("rb_sess_");
+  });
+
+  it("view.sync 落地投影并校验哈希", () => {
+    const view = makeView();
+    const next = applyServerEvent(initialState, envelope("view.sync", { view }));
+    expect(next.view?.myClues).toHaveLength(1);
+    expect(next.hashOk).toBe(true);
+    expect(verifyViewHash(view)).toBe(true);
+  });
+
+  it("投影被改动时 hashOk 变 false（不静默渲染）", () => {
+    const view = makeView();
+    const tampered = { ...view, myClues: [{ id: "clue-x", text: "别人的线索", requiresEvidence: false }] };
+    const next = applyServerEvent(initialState, envelope("view.patch", { view: tampered }));
+    expect(next.hashOk).toBe(false);
+    expect(verifyViewHash(tampered as RoleView)).toBe(false);
+  });
+
+  it("viewHash 与字段顺序无关", () => {
+    const view = makeView();
+    const reordered = Object.fromEntries(Object.entries(omitKey(view as unknown as Record<string, unknown>, "viewHash")).reverse());
+    expect(computeViewHash(reordered)).toBe(view.viewHash);
+  });
+
+  it("error 消息进入错误列表，且最多保留 5 条", () => {
+    let state = initialState;
+    for (let i = 0; i < 7; i += 1) {
+      state = applyServerEvent(state, envelope("error", { code: "E_PHASE", message: `错误 ${i}` }));
+    }
+    expect(state.errors).toHaveLength(5);
+    expect(state.errors[4]).toBe("错误 6");
+  });
+
+  it("不符合协议的消息不会污染状态", () => {
+    const next = applyServerEvent(initialState, { type: "view.sync", payload: { view: { role: "a" } } });
+    expect(next.view).toBeNull();
+    expect(next.errors[0]).toContain("不符合协议");
+  });
+});

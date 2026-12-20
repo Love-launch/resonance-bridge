@@ -26,4 +26,14 @@ React 19 + TypeScript + Vite 的浏览器客户端。
 
 ## 状态
 
-首提**无 `package.json`**，仅占位。W1 先搭 Vite 工程与只读房间页，W6 完成视觉实现。
+W1-5 已落地**只读房间页**：
+
+| 能力 | 位置 |
+| --- | --- |
+| WebSocket 连接与动作发送 | `src/useRoom.ts`（`VITE_WS_URL` 可覆盖默认 `ws://localhost:8787/ws`） |
+| 消息归约 + `viewHash` 校验 | `src/roomState.ts`（哈希不一致时界面明确告警，不静默渲染） |
+| 界面 | `src/App.tsx`：创建/加入房间、本方线索、公开桥段、语句卡、状态与合规标签 |
+| 构建 | Vite（`pnpm --filter @rb/web build` → `dist/`，约 320 KB / gzip 98 KB） |
+
+**只读**：玩法动作按钮未开放（界面上明确写「W1 只读」），避免出现「能点但服务端还不支持」的假象。
+下一步（W1 之后）按 `RoleView.actions` 白名单逐步开放语句卡与提交流程。
