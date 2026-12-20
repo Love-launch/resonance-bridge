@@ -92,6 +92,10 @@ export function createHttpServer(server: GameServer) {
       send(event: ServerEvent) {
         socket.send(JSON.stringify(event));
       },
+      close() {
+        // 席位被同角色的新连接接管：发完 E_CONFLICT 再关，客户端能区分「被顶号」和「网络断」
+        socket.close(4001, "session resumed elsewhere");
+      },
     };
 
     socket.on("message", (data) => {
