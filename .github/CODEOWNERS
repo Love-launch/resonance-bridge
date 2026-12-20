@@ -1,0 +1,15 @@
+# CODEOWNERS（占位）
+#
+# 当前为占位配置：仓库 Ruleset 的“需要 Code Owner 审批”保持关闭，
+# 待维护者 GitHub 账号确认后再替换为真实用户/团队，并同时开启该规则。
+# 语法参考：https://docs.github.com/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# 默认：全仓由维护者负责（占位账号，替换前不启用 Code Owner 审批）
+* @Love-launch
+
+# 后续可细化为：
+# /packages/engine/   @<engine-owner>
+# /packages/content/  @<content-owner>
+# /apps/server/       @<server-owner>
+# /docs/              @<docs-owner>
+# /.github/           @<infra-owner>
