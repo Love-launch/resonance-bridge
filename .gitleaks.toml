@@ -1,0 +1,27 @@
+# 自定义规则：平台内置规则拦不住自造格式的内部 token
+[extend]
+useDefault = true
+
+[[rules]]
+id = "rb-session-token"
+description = "共鸣之桥会话 token"
+regex = '''rb_sess_[A-Za-z0-9_-]{20,}'''
+tags = ["key", "rb"]
+
+[[rules]]
+id = "rb-deploy-token"
+description = "内部部署 token"
+regex = '''rb_deploy_[A-Za-z0-9_-]{20,}'''
+tags = ["key", "rb"]
+
+[allowlist]
+description = "仅允许：环境变量样例文件、以及在协议文档中作为格式示例出现的占位 token"
+paths = [
+  '''^\.env\.example$''',
+  '''^docs/protocol\.md$''',
+  '''^docs/architecture\.md$''',
+]
+regexes = [
+  '''sk-test-[0-9]{4}''',
+  '''<your-key-here>''',
+]

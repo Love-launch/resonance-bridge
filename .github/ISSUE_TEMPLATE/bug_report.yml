@@ -1,0 +1,71 @@
+name: 缺陷报告
+description: 报告可复现的功能或行为缺陷
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。提交前请先搜索是否已有相同 Issue。
+        **安全漏洞请不要开公开 Issue**，改用 SECURITY.md 中的私下渠道。
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 发生了什么
+      description: 实际行为，与你的预期分别是什么
+      placeholder: 实际：... / 预期：...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从打开页面开始，逐步写清点击与输入
+      placeholder: |
+        1. 打开 ...
+        2. 点击 ...
+        3. 看到 ...
+    validations:
+      required: true
+  - type: input
+    id: room
+    attributes:
+      label: 房间码 / 会话标识（如适用）
+      description: 便于定位服务端日志；请勿填写他人信息
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响范围
+      options:
+        - 客户端（apps/web）
+        - 服务端（apps/server）
+        - 舞台引擎（packages/engine）
+        - 内容与线索（packages/content）
+        - AI 陪练（services/ai）
+        - 文档 / CI
+        - 不确定
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 环境
+      description: 浏览器与版本、操作系统、单机还是联机、对方是否同版本
+      placeholder: Chrome 131 / macOS 15 / 联机 / 双方同版本
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 控制台或网络错误（可选）
+      description: 请先确认其中不含 token、真实姓名等敏感信息
+      render: shell
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 我已搜索过现有 Issue，未发现重复
+          required: true
+        - label: 我没有在此 Issue 中粘贴真实对话、密钥或他人个人信息
+          required: true

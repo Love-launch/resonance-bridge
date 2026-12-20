@@ -1,0 +1,13 @@
+# 关闭空白 Issue，把人引到正确的入口
+blank_issues_enabled: false
+
+contact_links:
+  - name: 安全漏洞（请勿公开）
+    url: https://github.com/Love-launch/resonance-bridge/security/advisories/new
+    about: 使用 Private vulnerability reporting 私下报告，不要开公开 Issue。
+  - name: 使用与玩法疑问
+    url: https://github.com/Love-launch/resonance-bridge/blob/main/README.md
+    about: 先读 README 的玩法与开发说明，仍未解决再开缺陷或内容问题报告。
+  - name: 贡献方式
+    url: https://github.com/Love-launch/resonance-bridge/blob/main/CONTRIBUTING.md
+    about: 0.x 期不接受功能 PR，请先看可接受的贡献类型。
