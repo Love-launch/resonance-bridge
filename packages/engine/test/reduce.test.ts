@@ -181,6 +181,23 @@ describe("桥梁判定", () => {
     expect(result.state.settlement?.reasonCode).toBe("INCOMPLETE_BRIDGE");
   });
 
+  it("提交的走法不属于该段可选项时被拒（E_SCHEMA），且不结算", () => {
+    const { state, ctx } = playing();
+    // 第 6 段可选 ["brick", "ice"]，这里塞一个别段的合法走法：不能被当成「选错了」拿去结算
+    const tampered = solutionSegments().map((item) => (item.index === 6 ? { ...item, choice: "steel" } : item));
+    const result = reduce(state, { type: "bridge.submit", actor: "a", segments: tampered }, ctx);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe("E_SCHEMA");
+  });
+
+  it("提交不存在的段落时被拒（E_NOT_FOUND），且不结算", () => {
+    const { state, ctx } = playing();
+    const tampered = [...solutionSegments(), { index: 7, choice: "stone" }];
+    const result = reduce(state, { type: "bridge.submit", actor: "a", segments: tampered }, ctx);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe("E_NOT_FOUND");
+  });
+
   it("段落走法不在可选项内被拒（E_SCHEMA）", () => {
     const { state, ctx } = playing();
     const result = reduce(state, { type: "bridge.assign", actor: "a", segment: 1, choice: "ice" }, ctx);
