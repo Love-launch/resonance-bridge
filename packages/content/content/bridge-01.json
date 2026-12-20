@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "2020-12",
+  "contentVersion": "1.0.0",
+  "id": "bridge-01",
+  "title": "涨水的河",
+  "simulated": true,
+  "audience": "general-adult",
+  "meta": {
+    "language": "zh-CN",
+    "estimatedMinutes": 15,
+    "turns": 10,
+    "notice": "本场景为模拟推演，用于练习沟通方式，不是心理咨询，也不用于任何评估或诊断。",
+    "tags": ["communication", "cooperation"]
+  },
+  "roles": {
+    "a": {
+      "roleLabel": "上游一侧",
+      "clues": [
+        {
+          "id": "clue-a-1",
+          "text": "第一段只有石料能承重",
+          "constraint": { "segment": 1, "choice": "stone" }
+        },
+        {
+          "id": "clue-a-2",
+          "text": "第二段要能被拉住、会弯",
+          "constraint": { "segment": 2, "choice": "rope" }
+        },
+        {
+          "id": "clue-a-3",
+          "text": "第三段需要一整块平板",
+          "requiresEvidence": true,
+          "constraint": { "segment": 3, "choice": "plank" }
+        }
+      ]
+    },
+    "b": {
+      "roleLabel": "下游一侧",
+      "clues": [
+        {
+          "id": "clue-b-1",
+          "text": "第四段必须是最硬的那种",
+          "constraint": { "segment": 4, "choice": "steel" }
+        },
+        {
+          "id": "clue-b-2",
+          "text": "第五段要轻一点的木料",
+          "constraint": { "segment": 5, "choice": "wood" }
+        },
+        {
+          "id": "clue-b-3",
+          "text": "第六段用砌块，不要冻的",
+          "requiresEvidence": true,
+          "constraint": { "segment": 6, "choice": "brick" }
+        }
+      ]
+    }
+  },
+  "statementCards": [
+    { "id": "card-ask-open", "kind": "question", "text": "你那边看到什么？" },
+    { "id": "card-ask-clue", "kind": "question", "text": "这一段你有线索吗？" },
+    { "id": "card-ask-align", "kind": "question", "text": "先把条件对一遍，好吗？" },
+    { "id": "card-say-1", "kind": "constraint", "text": "我这边第一段是石料" },
+    { "id": "card-say-2", "kind": "constraint", "text": "第二段要能弯、能被拉住" },
+    { "id": "card-say-3", "kind": "constraint", "text": "第三段是一整块平板" },
+    { "id": "card-echo-1", "kind": "ack", "text": "复述：第四段用钢，对吗？" },
+    { "id": "card-echo-2", "kind": "ack", "text": "我确认一下：第六段砌块" }
+  ],
+  "bridge": {
+    "segmentCount": 6,
+    "segments": [
+      { "index": 1, "choices": ["stone", "sand"] },
+      { "index": 2, "choices": ["rope", "chain"] },
+      { "index": 3, "choices": ["plank", "beam"] },
+      { "index": 4, "choices": ["steel", "bamboo"] },
+      { "index": 5, "choices": ["wood", "clay"] },
+      { "index": 6, "choices": ["brick", "ice"] }
+    ]
+  },
+  "debrief": {
+    "prompt": "回看你们刚才的沟通方式，不评价自己，只描述发生了什么。",
+    "observations": [
+      { "dimension": "questioning", "text": "先问「你那边看到什么」比直接给答案更快对齐" },
+      { "dimension": "constraint-clarity", "text": "把「要能弯」说成结构要求，比说材料名更容易被理解" },
+      { "dimension": "confirmation", "text": "复述一次对方的约束，能提前发现理解偏差" }
+    ]
+  }
+}

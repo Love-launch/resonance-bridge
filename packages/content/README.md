@@ -24,5 +24,14 @@
 
 ## 状态
 
-首提**无 `package.json`**，仅占位。内容 schema 基线见 [docs/content-schema.json](../../docs/content-schema.json)；
-首个可玩场景随 W2 内容工作包进入。
+W1-6 已落地：
+
+- \`content/bridge-01.json\`：首个可玩场景（6 段、两侧各 3 条线索、8 张语句卡、3 条复盘观察）
+- \`src/validate.ts\`：以 [docs/content-schema.json](../../docs/content-schema.json) 为唯一真源（Ajv 2020-12），
+  并补三类跨字段规则：线索 id 全局唯一、每段恰好一条 \`constraint\`、同一线索文本不得同时出现在两侧
+- \`src/index.ts\`：\`loadContent\` / \`listContentIds\` / \`loadAllContent\`，失败返回错误数组而不是抛异常
+- \`src/cli.ts\`：\`pnpm schema:content\`，CI 用它做内容门禁
+- 8 个单测覆盖正例与四类负例（缺 \`simulated\`、段落重复约束、两侧线索同文、走法越界）
+
+> 注意：本包只做「内容 → 结构性校验」，不做加载后到引擎的运行时判定；
+> 与 \`@rb/engine\` 的结构兼容性由 \`@rb/testkit\` 的集成测试守住。
