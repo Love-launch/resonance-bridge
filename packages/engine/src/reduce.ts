@@ -199,13 +199,16 @@ function applySpeak(
   if (!state.seats[action.actor]) return fail("E_FORBIDDEN", "该座位尚未加入房间");
   if (state.phase !== "playing") return fail("E_PHASE", "当前阶段不能发言");
 
+  // 卡模式只认卡片：即使上游把 text 塞进来，也绝不写进状态与事件
+  const freeText = action.mode === "text" ? action.text : undefined;
+
   if (action.mode === "card") {
     if (!action.cardId || !content.statementCards.some((card) => card.id === action.cardId)) {
       return fail("E_SCHEMA", "语句卡不存在");
     }
   } else {
     if (!state.freeTextEnabled) return fail("E_TEXT_DISABLED", "这个房间没有开启自由文本");
-    const text = action.text ?? "";
+    const text = freeText ?? "";
     if (text.length === 0 || Array.from(text).length > MAX_FREE_TEXT_CODE_POINTS) {
       return fail("E_SCHEMA", `自由文本需在 1~${MAX_FREE_TEXT_CODE_POINTS} 字之间`);
     }
@@ -215,7 +218,7 @@ function applySpeak(
     role: action.actor,
     mode: action.mode,
     ...(action.cardId ? { cardId: action.cardId } : {}),
-    ...(action.text ? { text: action.text } : {}),
+    ...(freeText ? { text: freeText } : {}),
     turn: state.turn,
   };
   const spoken = [...state.spoken, entry];
@@ -229,7 +232,7 @@ function applySpeak(
       from: "self",
       mode: action.mode,
       ...(action.cardId ? { cardId: action.cardId } : {}),
-      ...(action.text ? { text: action.text } : {}),
+      ...(freeText ? { text: freeText } : {}),
       turn: entry.turn,
     },
   };

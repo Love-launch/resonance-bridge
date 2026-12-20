@@ -93,6 +93,26 @@ describe("发言与回合", () => {
     if (!result.ok) expect(result.code).toBe("E_SCHEMA");
   });
 
+  // 旁路负例：卡模式夹带 text 时，文本绝不能进状态、也不能进事件。
+  it("卡模式夹带的文本被丢弃，只写入卡片", () => {
+    const { state, ctx } = setup(8, true);
+    const started = reduce(readyBoth(state, ctx), { type: "room.start", actor: "a" }, ctx);
+    if (!started.ok) throw new Error(started.message);
+    const result = reduce(
+      started.state,
+      { type: "comm.speak", actor: "a", mode: "card", cardId: "card-ask-1", text: "这是夹带的自由文本" },
+      ctx,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const entry = result.state.spoken[0];
+    expect(entry?.cardId).toBe("card-ask-1");
+    expect(entry?.text).toBeUndefined();
+    const event = result.events[0];
+    expect(event?.type).toBe("comm.spoken");
+    expect((event?.payload as { text?: string }).text).toBeUndefined();
+  });
+
   it("超过 48 字的自由文本被拒（E_SCHEMA）", () => {
     const { state, ctx } = setup(8, true);
     const started = reduce(readyBoth(state, ctx), { type: "room.start", actor: "a" }, ctx);

@@ -356,8 +356,9 @@ export class GameServer {
     }
 
     // 入站审核在事件生成**之前**：命中即返回中性错误，不产生事件、不消耗回合、不写日志。
+    // 判据是「这条动作里有没有文本」，不是 `mode`——按 mode 判断会漏掉卡模式夹带的文本。
     // 两个座位走同一条路径，所以审核是双向对称的。
-    if (type === "comm.speak" && payload.mode === "text" && typeof payload.text === "string") {
+    if (type === "comm.speak" && typeof payload.text === "string") {
       if (!moderateText(payload.text).ok) {
         this.sendError(connection, "E_TEXT_REJECTED", ERROR_MESSAGES.E_TEXT_REJECTED, actionId);
         return;
@@ -485,12 +486,13 @@ export class GameServer {
       case "comm.speak": {
         const mode = payload.mode === "card" ? "card" : payload.mode === "text" ? "text" : null;
         if (!mode) return null;
+        // 服务端再挡一次模式互斥：schema 已经拒了，这里保证内部调用（陪练）也走同一条约束
         return {
           type: "comm.speak",
           actor,
           mode,
-          ...(typeof payload.cardId === "string" ? { cardId: payload.cardId } : {}),
-          ...(typeof payload.text === "string" ? { text: payload.text } : {}),
+          ...(mode === "card" && typeof payload.cardId === "string" ? { cardId: payload.cardId } : {}),
+          ...(mode === "text" && typeof payload.text === "string" ? { text: payload.text } : {}),
         };
       }
       case "bridge.assign":
