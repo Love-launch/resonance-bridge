@@ -30,7 +30,7 @@ W2-2 已按 `RoleView.actions` 白名单开放玩法动作：
 
 | 能力 | 位置 |
 | --- | --- |
-| WebSocket 连接与动作发送 | `src/useRoom.ts`（`VITE_WS_URL` 可覆盖默认 `ws://localhost:8787/ws`） |
+| WebSocket 连接与动作发送 | `src/useRoom.ts`（默认连同源 `/ws`，dev 由 Vite 代理到 8787；`VITE_WS_URL` 可覆盖） |
 | 消息归约 + `viewHash` 校验 | `src/roomState.ts`（哈希不一致时界面明确告警，不静默渲染） |
 | 界面 | `src/App.tsx`：房间入口、本方线索、公开桥段、语句卡发言、指定段落、提交桥梁、复盘已读 |
 | 单测 | `test/roomState.test.ts`（归约与哈希校验）、`test/contrast.test.ts`（配色对比度 ≥ 4.5:1） |
