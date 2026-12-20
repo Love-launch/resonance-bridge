@@ -40,7 +40,7 @@
 | `room.ready` | 座位就绪 | `ready: boolean` | `actionId` | `created/ready` |
 | `room.start` | 开始一局 | — | `actionId` | `ready`（需两座就绪） |
 | `session.resume` | 断线重连 | `credential`（`rb_sess_` 前缀）、`lastSeq` | — | `playing` |
-| `comm.speak` | 受限发言 | `mode`（`"card"` \| `"text"`）、`cardId?`、`text?`（≤ 48 字；需房间开启自由文本） | `actionId` | `playing` |
+| `comm.speak` | 受限发言 | `mode`（`"card"` \| `"text"`）；**`card` 只带 `cardId`，`text` 只带 `text`，两者互斥** | `actionId` | `playing` |
 | `bridge.assign` | 指定某段走法 | `segment`（1..6）、`choice` | `actionId` | `playing` |
 | `bridge.submit` | 提交桥梁 | `segments[6]` | `actionId` | `playing` |
 | `debrief.ack` | 标记复盘已读 | — | `actionId` | `settled` |
@@ -52,6 +52,9 @@
 - **阶段**：不在允许阶段 → `E_PHASE`。
 - **限长**：自由文本 ≤ 48 字（按 Unicode 码点计），超出 → `E_TEXT_TOO_LONG`。
 - **开关**：自由文本是**房间级**开关（`room.create.freeText`），默认关闭；关闭时文本发言 → `E_TEXT_DISABLED`。
+- **模式互斥**：`card` 模式携带 `text`、或 `text` 模式携带 `cardId`，一律按 `E_SCHEMA` 拒绝。
+  服务端审核的判据是「动作里**有没有文本**」而不是 `mode`，引擎在卡模式也只写卡片文案——
+  三层各挡一次，避免「用卡模式夹带文本绕过审核」的旁路。
 - **审核**：自由文本在**事件生成之前**过入站审核（两侧同一套规则），命中 → `E_TEXT_REJECTED` 与固定中性文案；
   不产生事件、不消耗回合、不写日志。响应不说明命中哪条规则，也不复述原文。
 - **体积**：单帧 ≤ 8 KiB（`MAX_MESSAGE_BYTES`），超出 → `E_TOO_LARGE` 并关闭连接（1009）。

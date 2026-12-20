@@ -195,9 +195,15 @@ export const actionMessageSchema = z.discriminatedUnion("type", [
         cardId: z.string().min(2).max(32).optional(),
         text: freeText.optional(),
       })
-      .refine((payload) => (payload.mode === "card" ? payload.cardId !== undefined : payload.text !== undefined), {
-        message: "card 模式需要 cardId，text 模式需要 text",
-      }),
+      // 两种模式互斥：card 只能带 cardId，text 只能带 text。
+      // 卡模式夹带 text 曾是一条旁路——服务端只按 mode 审核，文本便绕过审核进了房间记录。
+      .refine(
+        (payload) =>
+          payload.mode === "card"
+            ? payload.cardId !== undefined && payload.text === undefined
+            : payload.text !== undefined && payload.cardId === undefined,
+        { message: "card 模式只能带 cardId，text 模式只能带 text" },
+      ),
   }),
   z.strictObject({
     ...envelope,

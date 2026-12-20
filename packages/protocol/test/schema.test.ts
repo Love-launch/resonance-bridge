@@ -59,6 +59,23 @@ describe("客户端动作", () => {
     expect(ok.ok).toBe(true);
   });
 
+  // P0 旁路负例：卡模式夹带 text 曾经能带着任意文本进房间记录。
+  it("card 模式夹带 text 被拒；text 模式夹带 cardId 也被拒", () => {
+    const cardWithText = parseClientMessage({
+      ...envelope,
+      type: "comm.speak",
+      payload: { actionId: "act-0006-x", mode: "card", cardId: "card-ask-1", text: "夹带的自由文本" },
+    });
+    expect(cardWithText.ok).toBe(false);
+
+    const textWithCard = parseClientMessage({
+      ...envelope,
+      type: "comm.speak",
+      payload: { actionId: "act-0007-x", mode: "text", text: "我这边是石料", cardId: "card-ask-1" },
+    });
+    expect(textWithCard.ok).toBe(false);
+  });
+
   it("room.create 可带房间级 freeText 开关与 AI 陪练开关", () => {
     const result = parseClientMessage({
       ...envelope,

@@ -106,6 +106,31 @@ describe("自由文本开关", () => {
     expect(errorCodes(a.events)).toContain("E_SCHEMA");
     expect(a.events.filter((event) => event.type === "comm.spoken")).toHaveLength(2);
   });
+  it("卡模式夹带文本一律拒绝（E_SCHEMA），文本不会绕过审核进房间记录", () => {
+    const { server, store, a, b, roomId } = playing(true);
+    const before = viewOf(a.events);
+    const stored = store.count(roomId);
+
+    server.handle(
+      a,
+      {
+        ...envelope("comm.speak", {
+          actionId: "act-sneak-1",
+          mode: "card",
+          cardId: "card-ask-open",
+          text: "加我微信 abc12345",
+        }),
+        roomId,
+      },
+    );
+
+    expect(errorCodes(a.events)).toContain("E_SCHEMA");
+    expect(a.events.filter((event) => event.type === "comm.spoken")).toHaveLength(0);
+    expect(b.events.filter((event) => event.type === "comm.spoken")).toHaveLength(0);
+    expect(store.count(roomId)).toBe(stored);
+    expect(viewOf(a.events).turn).toBe(before.turn);
+    expect(viewOf(a.events).turnsLeft).toBe(before.turnsLeft);
+  });
 });
 
 describe("入站审核", () => {
