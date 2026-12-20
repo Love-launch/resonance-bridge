@@ -175,8 +175,15 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 
 规范化规则（规范化 JSON，简称 CFJ）：键按 Unicode 码点升序；无尾随空白；数字用最短表示；
 字符串按 UTF-8 编码参与哈希；数组保序。两侧实现必须一致，`packages/testkit` 提供共享实现与向量。
-`packages/protocol/test/hash.test.ts` 里有一份**黄金向量**：完整投影对应的固定哈希值，
-CFJ 规则或字段任何漂移都会让它变红。
+
+黄金向量分两份，各管一件事（W6-4）：
+
+| 位置 | 比对对象 | 冻结的是什么 |
+| --- | --- | --- |
+| `packages/protocol/test/hash.test.ts` | 手写的一份完整投影 | CFJ 编码规则本身（键序、数字最短表示、UTF-8）——与投影字段无关 |
+| `packages/engine/test/project.test.ts` | `projectRoleView()` 的**真实输出** | 投影形状与字段取值——投影任一字段漂移都会变红，且校对对象不是手写样例 |
+
+两份合起来才等于「投影哈希可跨版本比对」：前者挡住编码漂移，后者挡住投影漂移。
 
 客户端处理：`viewHash` 对不上时**丢弃这一份投影**，继续显示上一份通过校验的投影，整间房转只读，
 并给出显式告警（`apps/web/src/roomState.ts`）。只有收到新的合法投影才恢复可操作——

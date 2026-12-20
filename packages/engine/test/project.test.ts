@@ -63,6 +63,16 @@ describe("投影", () => {
     expect(one.viewHash).not.toBe(three.viewHash);
   });
 
+  it("黄金向量：真实投影的 viewHash 固定（与 projectRoleView 实际输出比对）", () => {
+    const { state, ctx } = playingState();
+    const view = projectRoleView(state, "a", ctx.content, { seq: 7, presence: { a: true, b: false } });
+    // 冻结的是**真实投影**，不是手写样例：投影字段或 CFJ 规则任一漂移都会变红。
+    expect(view.viewHash).toBe("33c71a5005771ee086c9e1c01a3964bae3ca97ee990a4c00ba4fff688cc0172f");
+    // 同一输入重算必须逐位相同，否则上面的固定值没有意义
+    const again = projectRoleView(state, "a", ctx.content, { seq: 7, presence: { a: true, b: false } });
+    expect(again.viewHash).toBe(view.viewHash);
+  });
+
   it("可执行动作随阶段变化", () => {
     const { state, ctx } = playingState();
     const created = projectRoleView(createInitialState("rb_room_demo01", ctx.content), "a", ctx.content, {
