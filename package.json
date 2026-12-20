@@ -1,0 +1,32 @@
+{
+  "name": "resonance-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "共鸣之桥 · 双人联机沟通练习游戏（0.x 架构阶段）",
+  "license": "MIT",
+  "packageManager": "pnpm@10.12.4",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:engine": "pnpm --filter @rb/engine test",
+    "test:isolation": "pnpm --filter @rb/testkit test",
+    "schema:content": "pnpm --filter @rb/content validate",
+    "dev:server": "pnpm --filter @rb/server dev",
+    "dev:web": "pnpm --filter @rb/web dev"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

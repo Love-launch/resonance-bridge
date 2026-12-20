@@ -32,15 +32,17 @@
 
 ## 开发
 
-> 当前处于**架构阶段**：仓库只有骨架与文档，还没有可运行的实现（0.x 期不承诺协议兼容）。
+> 当前处于 **W1 实现阶段**：workspace 骨架已建立，核心包按工作包逐个落地（0.x 期不承诺协议兼容）。
 
 ```bash
-# 尚未可用（W1 起逐步开放）
-pnpm install
-pnpm dev          # 客户端 + 服务端
-pnpm test
-pnpm sim          # 事件回放（用于验证引擎确定性）
+pnpm install      # 安装 workspace 依赖（Node >= 22）
+pnpm typecheck    # 全仓类型检查
+pnpm build        # 全仓构建
+pnpm test         # 全仓单测
 ```
+
+包结构：`packages/{protocol,engine,content,testkit}`、`apps/{server,web}`、`services/ai`。
+架构与协议基线见 [docs/architecture.md](docs/architecture.md) 与 [docs/protocol.md](docs/protocol.md)。
 
 ## 贡献
 

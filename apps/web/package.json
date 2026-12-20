@@ -1,0 +1,17 @@
+{
+  "name": "@rb/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "共鸣之桥客户端：只消费角色投影的只读房间页",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@rb/protocol": "workspace:*"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@rb/protocol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "共鸣之桥协议契约：信封、动作、事件、错误码、RoleView 与规范化 JSON/哈希",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests"
+  }
+}
