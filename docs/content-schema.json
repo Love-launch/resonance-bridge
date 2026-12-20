@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Love-launch/resonance-bridge/docs/content-schema.json",
+  "title": "共鸣之桥 · 场景内容 Schema",
+  "description": "场景、双角色线索、语句卡与复盘文案的单一真源。所有内容均为 SIMULATED（模拟推演），不对应任何真实个案，不用于诊断、治疗或效果判断。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "contentVersion",
+    "id",
+    "title",
+    "simulated",
+    "audience",
+    "meta",
+    "roles",
+    "statementCards",
+    "bridge",
+    "debrief"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "2020-12",
+      "description": "内容所遵循的 schema 版本；与本文 $schema 保持一致才通过校验。"
+    },
+    "contentVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "内容版本（语义化）。判定相关字段变更必须升次版本号，仅改错别字可升补丁号。"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{2,63}$",
+      "description": "场景稳定标识，供协议 room.create.contentId 引用；一旦发布不得复用。"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 40
+    },
+    "simulated": {
+      "type": "boolean",
+      "const": true,
+      "description": "必须为 true。演练内容一律标注为模拟推演。"
+    },
+    "audience": {
+      "type": "string",
+      "enum": ["general-adult"],
+      "description": "目标人群。阶段一只有成年普通人群；不面向临床人群。"
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["language", "estimatedMinutes", "notice"],
+      "properties": {
+        "language": {
+          "type": "string",
+          "enum": ["zh-CN"]
+        },
+        "estimatedMinutes": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 30
+        },
+        "notice": {
+          "type": "string",
+          "minLength": 8,
+          "description": "面向玩家的声明文案，须包含“模拟推演”与“不是心理咨询”的含义。",
+          "examples": [
+            "本场景为模拟推演，用于练习沟通方式，不是心理咨询，也不用于任何评估或诊断。"
+          ]
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9-]{2,24}$" }
+        }
+      }
+    },
+    "roles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["a", "b"],
+      "properties": {
+        "a": { "$ref": "#/$defs/roleClues" },
+        "b": { "$ref": "#/$defs/roleClues" }
+      }
+    },
+    "statementCards": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 40,
+      "items": { "$ref": "#/$defs/statementCard" }
+    },
+    "bridge": { "$ref": "#/$defs/bridge" },
+    "debrief": { "$ref": "#/$defs/debrief" }
+  },
+  "$defs": {
+    "roleClues": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["roleLabel", "clues"],
+      "properties": {
+        "roleLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "该角色在界面上显示的名称；不得包含真实姓名。"
+        },
+        "clues": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 12,
+          "items": { "$ref": "#/$defs/clue" }
+        }
+      }
+    },
+    "clue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,31}$",
+          "description": "线索标识，在场景内唯一；不得跨角色复用同一 id。"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 80,
+          "description": "线索原文。单一事实，不含评价与建议。"
+        },
+        "requiresEvidence": {
+          "type": "boolean",
+          "default": false,
+          "description": "为 true 时，玩家使用该线索前必须说明依据，避免猜对即得分。"
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9-]{2,24}$" }
+        }
+      }
+    },
+    "statementCard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "text"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,31}$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["question", "constraint", "ack"],
+          "description": "question=提问，constraint=陈述约束，ack=确认与复述。"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "segments": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 1, "maximum": 6 },
+          "description": "该卡适用的桥梁段落；省略表示通用。"
+        }
+      }
+    },
+    "bridge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["segmentCount", "segments"],
+      "properties": {
+        "segmentCount": {
+          "type": "integer",
+          "const": 6
+        },
+        "segments": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["index", "choices"],
+            "properties": {
+              "index": { "type": "integer", "minimum": 1, "maximum": 6 },
+              "choices": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 4,
+                "items": { "type": "string", "pattern": "^[a-z0-9-]{2,24}$" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "debrief": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prompt", "observations"],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 120,
+          "description": "复盘引导语。指向沟通方式，不指向人。"
+        },
+        "observations": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["dimension", "text"],
+            "properties": {
+              "dimension": {
+                "type": "string",
+                "enum": [
+                  "information-sharing",
+                  "questioning",
+                  "constraint-clarity",
+                  "confirmation",
+                  "pacing"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 120
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
