@@ -269,8 +269,9 @@ CFJ 规则或字段任何漂移都会让它变红。
 - 复盘文案只描述沟通方式（谁先给信息、哪里重复确认、哪句约束没说清），不评价人。
 - 回合上限默认 12 次发言（`DEFAULT_TURNS`），内容可用 `turns` 覆盖；**只有发言消耗回合**，
   指定段落与提交不消耗。
-- 计分五个维度等权平均，全部由事件日志重算。参数定案与备选方案见
-  [decisions/0003-gameplay-params.md](decisions/0003-gameplay-params.md)。
+- 计分**不在产品里**：分数不进投影、不进事件、不进复盘，`packages/engine` 不再提供 `computeScore`。
+  公式与理由保留在 [decisions/0003-gameplay-params.md](decisions/0003-gameplay-params.md) 与
+  [decisions/0007-scoring-not-shipped.md](decisions/0007-scoring-not-shipped.md)（W5-9 定案）。
 
 内容变更的兼容规则：`contentVersion` 参与回放对齐。改变判定相关字段必须升版本，
 只改错别字可升补丁号。
@@ -370,7 +371,7 @@ CFJ 规则或字段任何漂移都会让它变红。
 
 | 层 | 工具 | 必须覆盖 |
 | --- | --- | --- |
-| 单元 | Vitest | 引擎状态机、计分重算、规范化 JSON 与哈希 |
+| 单元 | Vitest | 引擎状态机、规范化 JSON 与哈希 |
 | 契约 | Zod + 快照 + 文档对拍 | 动作/事件/投影的 schema 稳定性；`apps/server/test/contract.test.ts` 校验文档里的错误码表与阈值（48 字 / 8 KiB / 30 分钟 / 限流）与代码常量一致 |
 | 隔离 | `packages/testkit` | 投影白名单、泄漏扫描、负例必红 |
 | 集成 | 内存传输 | 房间生命周期、断线重连、幂等补发 |
@@ -449,5 +450,6 @@ PLAYWRIGHT_CHROMIUM_PATH=/opt/google/chrome/chrome PLAYWRIGHT_NO_SANDBOX=1 pnpm 
 | — | 玩法参数：回合上限 / 动作消耗 / 计分权重 | [decisions/0003-gameplay-params.md](decisions/0003-gameplay-params.md) |
 | — | 限流与 TTL 阈值的整局校准 | [decisions/0004-rate-limit-ttl-calibration.md](decisions/0004-rate-limit-ttl-calibration.md) |
 | — | AI 陪练入口与身份标识 | [decisions/0006-ai-partner-entry.md](decisions/0006-ai-partner-entry.md) |
+| — | 计分不上线（删除 `computeScore`，取代 0003 的计分条目） | [decisions/0007-scoring-not-shipped.md](decisions/0007-scoring-not-shipped.md) |
 | — | 文案与标识自查清单（非 ADR，随界面更新复核） | [compliance-checklist.md](compliance-checklist.md) |
 | — | 新决策请复制 [decisions/0000-template.md](decisions/0000-template.md) | — |

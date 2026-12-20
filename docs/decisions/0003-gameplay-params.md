@@ -22,6 +22,8 @@ W2-2 把语句卡与提交开放给玩家之后，这些参数第一次会真正
 2. **只有发言消耗回合**：`comm.speak` 使 `turnsLeft` 减一；`bridge.assign`、`bridge.submit`、
    `room.*`、`debrief.ack` 都不消耗。
 3. **计分等权**：五个维度各 0~100，`total = round(五者均值)`，全部由事件日志重算，不存中间分。
+   *（W5-9 起该公式不再有实现：计分未上线，见 [0007-scoring-not-shipped.md](0007-scoring-not-shipped.md)。
+   回合与消耗相关的第 1、2、4 条继续有效。）*
 4. **分数不含胜负**：赢不赢取决于信息是否说清，而不是反过来；`outcome` 只用于结算与复盘。
 
 ## 备选方案
@@ -47,8 +49,8 @@ W2-2 把语句卡与提交开放给玩家之后，这些参数第一次会真正
 
 ## 验证
 
-- 单测：`packages/engine/test/reduce.test.ts`（回合耗尽 → `TURNS_EXHAUSTED`）、
-  `packages/engine/test/score.test.ts`（等权均值与 `pacing` 下限）。
+- 单测：`packages/engine/test/reduce.test.ts`（回合耗尽 → `TURNS_EXHAUSTED`）。
+  计分相关的 `score.test.ts` 已随计分功能一起删除（ADR 0007）。
 - 观测：一局的实际发言次数与 `turns` 的关系。若绝大多数局在 12 回合内正常结算
   （而非触底失败），说明上限合适；若大量局触底，先复查内容线索密度，再考虑调参。
 - 复查时间点：W3 端到端接进 CI 之后，用双浏览器跑通的整局数据再评估一次。
