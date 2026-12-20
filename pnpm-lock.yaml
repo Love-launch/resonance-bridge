@@ -39,7 +39,7 @@ importers:
   packages/content:
     dependencies:
       ajv:
-        specifier: ^8.20.0
+        specifier: ^8.17.1
         version: 8.20.0
 
   packages/engine:
@@ -62,6 +62,10 @@ importers:
       '@rb/protocol':
         specifier: workspace:*
         version: link:../protocol
+    devDependencies:
+      '@rb/content':
+        specifier: workspace:*
+        version: link:../content
 
   services/ai:
     dependencies:
