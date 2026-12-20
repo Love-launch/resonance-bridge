@@ -20,6 +20,7 @@ export const ERROR_CODES = [
   "E_PHASE",
   "E_CONFLICT",
   "E_TEXT_TOO_LONG",
+  "E_TOO_LARGE",
   "E_CONTENT_UNAVAILABLE",
   "E_RATE_LIMITED",
   "E_TIMEOUT",
@@ -40,6 +41,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   E_PHASE: "当前阶段不允许该操作",
   E_CONFLICT: "该段落已被指定，以服务端进度为准",
   E_TEXT_TOO_LONG: "发言超出字数限制",
+  E_TOO_LARGE: "消息体积超出上限",
   E_CONTENT_UNAVAILABLE: "指定内容不存在或未通过校验",
   E_RATE_LIMITED: "发言过于频繁，请稍后再试",
   E_TIMEOUT: "回合或房间已超时",
@@ -79,6 +81,12 @@ export type EventType = (typeof EVENT_TYPES)[number];
 
 /** 一条自由文本的上限（按 Unicode 码点计，见 docs/protocol.md §2）。 */
 export const MAX_FREE_TEXT_CODE_POINTS = 40;
+
+/**
+ * 单帧消息体积上限（字节）。最长的一帧是 `bridge.submit`，远小于此值；
+ * 超过即拒绝并断开，避免用超长帧占内存。
+ */
+export const MAX_MESSAGE_BYTES = 8 * 1024;
 
 /** 桥梁段落数，与内容 schema 的 segmentCount 常量保持一致。 */
 export const SEGMENT_COUNT = 6;

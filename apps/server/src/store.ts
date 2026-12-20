@@ -5,6 +5,7 @@
  * 只追加，不更新、不删除（架构 §8.2）。
  */
 
+import { createRequire } from "node:module";
 import type { StoredEvent } from "@rb/engine";
 
 export interface EventStore {
@@ -33,6 +34,7 @@ export class MemoryStore implements EventStore {
 
 interface SqliteStatement {
   run(...params: unknown[]): void;
+  get(...params: unknown[]): unknown;
 }
 
 interface SqliteDatabase {
@@ -44,10 +46,14 @@ interface SqliteDatabase {
 /**
  * 打开 SQLite 存储。`node:sqlite` 在 Node 22 仍是实验特性，
  * 因此失败时**退回内存**并打一条警告，而不是让服务起不来。
+ *
+ * 用 `createRequire` 而不是 `import()`：`node:sqlite` 不在 Vite/Vitest 的内置模块表里，
+ * 动态 import 会被改写成裸模块名 `sqlite` 而加载失败。
  */
 export async function openSqliteStore(path: string): Promise<EventStore> {
   try {
-    const module = (await import("node:sqlite")) as unknown as {
+    const require = createRequire(import.meta.url);
+    const module = require("node:sqlite") as unknown as {
       DatabaseSync: new (file: string) => SqliteDatabase;
     };
     const db = new module.DatabaseSync(path);
@@ -67,6 +73,7 @@ export async function openSqliteStore(path: string): Promise<EventStore> {
     const insert = db.prepare(
       "INSERT INTO events (room_id, seq, type, payload, action, prev_hash, event_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     );
+    const countRows = db.prepare("SELECT COUNT(*) AS n FROM events WHERE room_id = ?");
 
     return {
       append(roomId, events) {
@@ -84,7 +91,8 @@ export async function openSqliteStore(path: string): Promise<EventStore> {
         }
       },
       count(roomId) {
-        return 0;
+        const row = countRows.get(roomId) as { n: number | bigint } | undefined;
+        return Number(row?.n ?? 0);
       },
       close() {
         db.close();

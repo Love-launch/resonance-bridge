@@ -28,6 +28,7 @@ import {
 } from "@rb/engine";
 import { loadContent } from "@rb/content";
 import { roomCode, ulid } from "./ids.js";
+import { DEFAULT_ACTION_RULE, DEFAULT_SPEAK_RULE, RateLimiter, type RateLimitRule } from "./rate.js";
 import { credentialsMatch, createCredential, hashCredential, newRoomId } from "./session.js";
 import { MemoryStore, type EventStore } from "./store.js";
 
@@ -46,12 +47,21 @@ interface Room {
   connections: Partial<Record<Role, Connection>>;
   credentialHashes: Partial<Record<Role, string>>;
   replies: Map<string, ServerEvent[]>;
+  /** 最后一次有消息往来的时间，用于 TTL 回收。 */
+  lastActivityAt: number;
 }
+
+/** 空闲房间的默认存活时间：30 分钟。 */
+export const DEFAULT_ROOM_TTL_MS = 30 * 60_000;
 
 export interface GameServerOptions {
   store?: EventStore;
   now?: () => number;
   contentProvider?: (id: string) => EngineContent;
+  /** 房间空闲多久后回收；`0` 表示不回收（仅测试用）。 */
+  roomTtlMs?: number;
+  actionRule?: RateLimitRule;
+  speakRule?: RateLimitRule;
 }
 
 function defaultContentProvider(id: string): EngineContent {
@@ -68,11 +78,17 @@ export class GameServer {
   private readonly store: EventStore;
   private readonly now: () => number;
   private readonly contentProvider: (id: string) => EngineContent;
+  private readonly roomTtlMs: number;
+  private readonly actionLimiter: RateLimiter;
+  private readonly speakLimiter: RateLimiter;
 
   constructor(options: GameServerOptions = {}) {
     this.store = options.store ?? new MemoryStore();
     this.now = options.now ?? (() => Date.now());
     this.contentProvider = options.contentProvider ?? defaultContentProvider;
+    this.roomTtlMs = options.roomTtlMs ?? DEFAULT_ROOM_TTL_MS;
+    this.actionLimiter = new RateLimiter(options.actionRule ?? DEFAULT_ACTION_RULE);
+    this.speakLimiter = new RateLimiter(options.speakRule ?? DEFAULT_SPEAK_RULE);
   }
 
   /** 房间数，仅用于健康检查与测试。 */
@@ -113,8 +129,45 @@ export class GameServer {
     if (room.connections[binding.role]?.id === connection.id) {
       delete room.connections[binding.role];
     }
+    room.lastActivityAt = this.now();
     this.broadcastSeats(room);
     this.pushViews(room);
+  }
+
+  /**
+   * 回收空闲房间：从内存索引里摘掉，并把仍在的连接告警后解除绑定。
+   * 事件日志是只追加的，不删库；重连会因为房间不存在而拿到 `E_NOT_FOUND`。
+   *
+   * @returns 本次回收的房间数
+   */
+  sweep(): number {
+    if (this.roomTtlMs <= 0) return 0;
+    const now = this.now();
+    let reclaimed = 0;
+
+    for (const room of [...this.rooms.values()]) {
+      if (now - room.lastActivityAt < this.roomTtlMs) continue;
+      reclaimed += 1;
+
+      for (const role of ["a", "b"] as const) {
+        const target = room.connections[role];
+        if (!target) continue;
+        this.sendError(target, "E_TIMEOUT", "房间长时间无活动，已回收", undefined);
+        this.bindings.delete(target.id);
+        delete room.connections[role];
+      }
+      for (const [connectionId, binding] of this.bindings) {
+        if (binding.roomId === room.roomId) this.bindings.delete(connectionId);
+      }
+      for (const [hash, entry] of this.credentialIndex) {
+        if (entry.roomId === room.roomId) this.credentialIndex.delete(hash);
+      }
+
+      this.rooms.delete(room.roomId);
+      this.byCode.delete(room.code);
+    }
+
+    return reclaimed;
   }
 
   close(): void {
@@ -123,6 +176,8 @@ export class GameServer {
     this.byCode.clear();
     this.bindings.clear();
     this.credentialIndex.clear();
+    this.actionLimiter.clear();
+    this.speakLimiter.clear();
   }
 
   /* ------------------------------------------------------------------ */
@@ -152,6 +207,7 @@ export class GameServer {
       connections: {},
       credentialHashes: { a: hashCredential(credential) },
       replies: new Map(),
+      lastActivityAt: this.now(),
     };
 
     this.rooms.set(roomId, room);
@@ -183,6 +239,7 @@ export class GameServer {
     const credential = createCredential();
     room.credentialHashes[free] = hashCredential(credential);
     room.state = joinSeat(room.state, free, this.now());
+    room.lastActivityAt = this.now();
     this.credentialIndex.set(hashCredential(credential), { roomId: room.roomId, role: free });
     this.bind(connection, room, free);
 
@@ -207,6 +264,7 @@ export class GameServer {
       return;
     }
     this.bind(connection, room, target.role);
+    room.lastActivityAt = this.now();
     this.broadcastSeats(room);
     this.pushView(connection, room, target.role, "view.sync");
     this.pushViews(room, target.role);
@@ -233,14 +291,28 @@ export class GameServer {
       return;
     }
 
+    room.lastActivityAt = this.now();
+
+    // 幂等重放先于限流：重发同一个 actionId 不该因为“发得太快”被拒
     const actionId = typeof payload.actionId === "string" ? payload.actionId : undefined;
-    if (actionId) {
-      const cached = room.replies.get(actionId);
+    const replyKey = actionId ? `${binding.role}:${actionId}` : undefined;
+    if (replyKey) {
+      const cached = room.replies.get(replyKey);
       if (cached) {
         for (const event of cached) connection.send(event);
         this.pushView(connection, room, binding.role, "view.sync");
         return;
       }
+    }
+
+    const limitKey = `${room.roomId}:${binding.role}`;
+    if (!this.actionLimiter.take(limitKey, this.now())) {
+      this.sendError(connection, "E_RATE_LIMITED", "动作过于频繁，请稍后再试", undefined);
+      return;
+    }
+    if (type === "comm.speak" && !this.speakLimiter.take(limitKey, this.now())) {
+      this.sendError(connection, "E_RATE_LIMITED", "发言过于频繁，请稍后再试", undefined);
+      return;
     }
 
     const action = this.toEngineAction(type, binding.role, payload);
@@ -258,6 +330,8 @@ export class GameServer {
     const stored = this.persist(room, result.events, action);
     room.state = result.state;
 
+    // 只缓存**动作发起人视角**的这一份：同一事件对双方 payload 不同（`from` 被改写），
+    // 缓存两份会导致重放时把同一条事件重复投递给同一个人。
     const outgoing: ServerEvent[] = [];
     for (let index = 0; index < result.events.length; index += 1) {
       const engineEvent = result.events[index];
@@ -269,11 +343,11 @@ export class GameServer {
         const adapted = this.adapt(room, engineEvent, role, binding.role);
         const event = this.event(room, engineEvent.type, adapted, storedEvent.seq);
         target.send(event);
-        outgoing.push(event);
+        if (role === binding.role) outgoing.push(event);
       }
     }
 
-    if (actionId) room.replies.set(actionId, outgoing);
+    if (replyKey) room.replies.set(replyKey, outgoing);
 
     if (type === "room.leave") {
       delete room.connections[binding.role];
