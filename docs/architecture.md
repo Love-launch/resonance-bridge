@@ -235,6 +235,10 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 - 线索可声明 `requiresEvidence`：要求玩家说明依据，避免“猜对即得分”。
 - 场景固定五段结构：开场 → 信息交换 → 约束收紧 → 搭建 → 复盘。
 - 复盘文案只描述沟通方式（谁先给信息、哪里重复确认、哪句约束没说清），不评价人。
+- 回合上限默认 12 次发言（`DEFAULT_TURNS`），内容可用 `turns` 覆盖；**只有发言消耗回合**，
+  指定段落与提交不消耗。
+- 计分五个维度等权平均，全部由事件日志重算。参数定案与备选方案见
+  [decisions/0003-gameplay-params.md](decisions/0003-gameplay-params.md)。
 
 内容变更的兼容规则：`contentVersion` 参与回放对齐。改变判定相关字段必须升版本，
 只改错别字可升补丁号。
@@ -369,4 +373,5 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 | D5 | 沟通模式：双人联机 + 受限表达 | [decisions/0001-communication-mode.md](decisions/0001-communication-mode.md) |
 | D14 | 许可：MIT | [LICENSE](../LICENSE) |
 | — | CI 的 gitleaks 扫描范围 | [decisions/0002-gitleaks-scope.md](decisions/0002-gitleaks-scope.md) |
+| — | 玩法参数：回合上限 / 动作消耗 / 计分权重 | [decisions/0003-gameplay-params.md](decisions/0003-gameplay-params.md) |
 | — | 新决策请复制 [decisions/0000-template.md](decisions/0000-template.md) | — |
