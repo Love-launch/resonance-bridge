@@ -12,11 +12,22 @@ function envelope(type: string, payload: Record<string, unknown>, roomId?: strin
 
 interface Recorder extends Connection {
   events: ServerEvent[];
+  /** 服务端是否主动断开了这条连接（座位被接管时）。 */
+  closed: boolean;
 }
 
 function recorder(id: string): Recorder {
   const events: ServerEvent[] = [];
-  return { id, events, send: (event) => events.push(event) };
+  const rec: Recorder = {
+    id,
+    events,
+    closed: false,
+    send: (event) => events.push(event),
+    close: () => {
+      rec.closed = true;
+    },
+  };
+  return rec;
 }
 
 function errorCode(events: ServerEvent[]): string | undefined {
@@ -226,5 +237,73 @@ describe("入口限流与内存回收（W5-6）", () => {
     server.handle(a, speak);
 
     expect(a.events.filter((event) => event.type === "comm.spoken")).toHaveLength(2);
+  });
+});
+
+describe("重连（session.resume）", () => {
+  /** 建一个房间，返回房主连接、凭证与当前 seq。 */
+  function createdRoom(server: GameServer) {
+    const a = recorder("conn-a");
+    server.handle(
+      a,
+      envelope("room.create", { actionId: "act-create-1", contentId: "bridge-01", displayName: "玩家A" }),
+    );
+    const created = a.events[0]?.payload as { code: string; roomId: string; credential: string };
+    const sync = a.events.find((event) => event.type === "view.sync");
+    const seq = (sync?.payload as { view: { seq: number } } | undefined)?.view.seq ?? 0;
+    return { a, roomId: created.roomId, code: created.code, credential: created.credential, seq };
+  }
+
+  it("同角色的旧连接被驱逐：收到 E_CONFLICT、被关闭，座位归新连接", () => {
+    const server = new GameServer({});
+    const { a, roomId, credential, seq } = createdRoom(server);
+
+    const takeover = recorder("conn-a2");
+    server.handle(takeover, envelope("session.resume", { credential, lastSeq: seq }));
+
+    // 旧连接：先收到明确的错误，再被服务端关掉（区别「被顶号」与「网络断」）
+    expect(errorCode(a.events)).toBe("E_CONFLICT");
+    expect(a.closed).toBe(true);
+
+    // 旧连接已经没座位了：再发动作按未认证处理，不能和新连接抢同一座位
+    server.handle(a, { ...envelope("room.ready", { actionId: "act-stale-ready", ready: true }), roomId });
+    expect(errorCode(a.events)).toBe("E_UNAUTHENTICATED");
+
+    // 新连接拿着座位可以正常操作
+    server.handle(takeover, { ...envelope("room.ready", { actionId: "act-ready-new", ready: true }), roomId });
+    expect(errorCount(takeover.events)).toBe(0);
+    expect(takeover.events.some((event) => event.type === "room.seatChanged")).toBe(true);
+  });
+
+  it("lastSeq 领先服务端时拒绝恢复（E_CONFLICT），且不绑定座位", () => {
+    const server = new GameServer({});
+    const { roomId, credential, seq } = createdRoom(server);
+
+    const liar = recorder("conn-liar");
+    server.handle(liar, envelope("session.resume", { credential, lastSeq: seq + 5 }));
+    expect(errorCode(liar.events)).toBe("E_CONFLICT");
+    expect(liar.events.some((event) => event.type === "view.sync")).toBe(false);
+
+    server.handle(liar, { ...envelope("room.ready", { actionId: "act-liar-ready", ready: true }), roomId });
+    expect(errorCode(liar.events)).toBe("E_UNAUTHENTICATED");
+  });
+
+  it("lastSeq 落后时由全量快照覆盖，不重放历史事件", () => {
+    const server = new GameServer({});
+    const { credential, seq } = createdRoom(server);
+
+    const behind = recorder("conn-behind");
+    server.handle(behind, envelope("session.resume", { credential, lastSeq: 0 }));
+
+    const sync = behind.events.find((event) => event.type === "view.sync");
+    expect(sync).toBeDefined();
+    const syncSeq = (sync?.payload as { view: { seq: number } } | undefined)?.view.seq ?? 0;
+    // 快照序号不落后于重连前的房间序号：缺口由整份投影覆盖
+    expect(syncSeq).toBeGreaterThanOrEqual(seq);
+    expect(seq).toBeGreaterThan(0);
+    // 只补投影与座位状态，没有历史事件回放（协议 §6）
+    expect(
+      behind.events.every((event) => event.type === "view.sync" || event.type === "room.seatChanged"),
+    ).toBe(true);
   });
 });

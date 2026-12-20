@@ -110,6 +110,11 @@ packages/testkit → packages/{protocol,engine}（仅测试用）
 
 - 加入房间时服务端签发会话凭证，形如 `rb_sess_` 前缀 + 随机串，**只在服务端与客户端内存中存在**，不落库明文。
 - 座位与凭证绑定；一人一座；重连凭同一凭证恢复原座位。
+- **一人一座是强制的**（W6-5）：同一凭证再次 `session.resume` 时，服务端先让该座位上的旧连接退出——
+  旧连接收到 `E_CONFLICT` 并被以 4001 关闭，绑定同时摘除，旧连接之后任何动作都是 `E_UNAUTHENTICATED`。
+  不驱逐会出现两条连接共享一座位的写权限（复制标签页、旧 socket 未断干净）。
+- `session.resume` 的 `lastSeq` 用来判断本地投影是否可信：落后时由 `view.sync` 整份覆盖（§6.4），
+  领先服务端时直接 `E_CONFLICT`，不建座位。
 - 凭证泄露的处置：作废该凭证并让对应座位重新申领，事件日志保留痕迹。
 
 ### 3.4 回收与限流（W2-3 加固，W3-3 按整局数据校准）
@@ -253,6 +258,14 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 
 重连流程：凭证校验 → 判定座位 → 下发当前 `RoleView` 全量快照（含 `seq` 与 `viewHash`）→ 恢复增量流。
 重连**不重放对方的动作**，只重放投影。
+
+服务端侧（W6-5，`apps/server/src/core.ts` 的 `resume`）：
+
+| 情况 | 处理 |
+| --- | --- |
+| `lastSeq < view.sync.seq` | 正常重连：缺口由整份投影覆盖，不补历史事件（协议 §6） |
+| `lastSeq > view.sync.seq` | `E_CONFLICT`，不建立座位——这份本地投影不可能由本房间产出 |
+| 同角色已有别的连接 | 旧连接收到 `E_CONFLICT` 并以 4001 关闭、绑定摘除，座位归新连接（§3.3 一人一座） |
 
 客户端侧（W5-2）：连接建立后**先补发 `session.resume`**（凭证 + 已见最大 `seq`），再补发断线期间
 攒下的动作——顺序反了那些动作会被判 `E_UNAUTHENTICATED`。重连入口常驻顶栏，断线后不必回入口页；

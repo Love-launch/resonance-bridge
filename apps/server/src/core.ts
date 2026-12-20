@@ -42,6 +42,11 @@ import { MemoryStore, type EventStore } from "./store.js";
 export interface Connection {
   id: string;
   send(event: ServerEvent): void;
+  /**
+   * 服务端主动断开这条连接（座位被同角色的新连接接管时使用）。
+   * 内存实现可以不给；给了就必须真的把底层 socket 关掉。
+   */
+  close?(): void;
 }
 
 interface Room {
@@ -169,7 +174,7 @@ export class GameServer {
         this.joinRoom(connection, message.payload.code, message.payload.actionId);
         return;
       case "session.resume":
-        this.resume(connection, message.payload.credential);
+        this.resume(connection, message.payload.credential, message.payload.lastSeq);
         return;
       default:
         this.applyRoomAction(connection, message.type, message.payload, message.roomId);
@@ -342,7 +347,17 @@ export class GameServer {
     this.pushViews(room);
   }
 
-  private resume(connection: Connection, credential: string): void {
+  /**
+   * 重连：凭证 → 座位 → 全量投影（架构 §3.3 / §6.4）。
+   *
+   * - `lastSeq` 是客户端「已经见到的最大 seq」。落后时不需要补历史——`view.sync` 是整份投影，
+   *   直接覆盖本地即可（协议 §6：不合并、不提供按 seq 拉历史）；
+   *   但**领先**服务端时说明这份本地投影不可能由本房间产出（另一个实例、或被改过），
+   *   直接拒掉，避免拿着不明状态继续操作。
+   * - 一人一座：同角色的旧连接若还挂着（复制标签页、旧 socket 没断干净），
+   *   必须先请它让位并解除绑定，否则两条连接会共享同一座位的写权限。
+   */
+  private resume(connection: Connection, credential: string, lastSeq: number): void {
     const entry = [...this.credentialIndex.entries()].find(([hash]) => credentialsMatch(credential, hash));
     if (!entry) {
       this.sendError(connection, "E_UNAUTHENTICATED", "会话凭证无效", undefined);
@@ -354,6 +369,19 @@ export class GameServer {
       this.sendError(connection, "E_NOT_FOUND", "房间已关闭", undefined);
       return;
     }
+    if (lastSeq > room.seq) {
+      this.sendError(connection, "E_CONFLICT", "本地序号领先服务端，请重新加入房间", undefined);
+      return;
+    }
+
+    const previous = room.connections[target.role];
+    if (previous && previous.id !== connection.id) {
+      this.sendError(previous, "E_CONFLICT", "座位已在别处恢复，本连接退出", undefined);
+      this.bindings.delete(previous.id);
+      delete room.connections[target.role];
+      previous.close?.();
+    }
+
     this.bind(connection, room, target.role);
     room.lastActivityAt = this.now();
     this.broadcastSeats(room);
