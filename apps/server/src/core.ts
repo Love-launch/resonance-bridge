@@ -9,6 +9,7 @@
 import {
   ERROR_MESSAGES,
   PROTOCOL_VERSION,
+  canonicalJson,
   parseClientMessage,
   type ContentSummary,
   type ErrorCode,
@@ -52,7 +53,8 @@ interface Room {
   seq: number;
   connections: Partial<Record<Role, Connection>>;
   credentialHashes: Partial<Record<Role, string>>;
-  replies: Map<string, ServerEvent[]>;
+  /** 幂等重放缓存：键是「角色:actionId」，值是载荷指纹与当时的出站事件。 */
+  replies: Map<string, { fingerprint: string; events: ServerEvent[] }>;
   /** 由 AI 陪练占据的座位；`null` 表示两座都是真人。 */
   aiRole: Role | null;
   /** 最后一次有消息往来的时间，用于 TTL 回收。 */
@@ -80,6 +82,11 @@ function defaultContentProvider(id: string): EngineContent {
   const loaded = loadContent(id);
   if (!loaded.ok) throw new Error(loaded.errors.join("; "));
   return loaded.value.content as unknown as EngineContent;
+}
+
+/** 载荷指纹：规范化 JSON，字段顺序不同不算换载荷。 */
+function digest(payload: Record<string, unknown>): string {
+  return canonicalJson(payload);
 }
 
 export class GameServer {
@@ -339,7 +346,12 @@ export class GameServer {
     if (replyKey) {
       const cached = room.replies.get(replyKey);
       if (cached) {
-        for (const event of cached) connection.send(event);
+        // 同一个 actionId 换了载荷：这不是重放，是复用标识，直接回冲突而不是吐出旧结果
+        if (cached.fingerprint !== digest(payload)) {
+          this.sendError(connection, "E_CONFLICT", ERROR_MESSAGES.E_CONFLICT, actionId);
+          return;
+        }
+        for (const event of cached.events) connection.send(event);
         this.pushView(connection, room, binding.role, "view.sync");
         return;
       }
@@ -378,7 +390,7 @@ export class GameServer {
     }
 
     const outgoing = this.commit(room, action, result.state, result.events, binding.role);
-    if (replyKey) room.replies.set(replyKey, outgoing);
+    if (replyKey) room.replies.set(replyKey, { fingerprint: digest(payload), events: outgoing });
 
     if (type === "room.leave") {
       delete room.connections[binding.role];

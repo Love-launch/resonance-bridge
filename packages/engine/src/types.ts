@@ -125,6 +125,7 @@ export type ReduceResult =
         | "E_SCHEMA"
         | "E_CONFLICT"
         | "E_CONTENT_UNAVAILABLE"
-        | "E_TEXT_DISABLED";
+        | "E_TEXT_DISABLED"
+        | "E_TEXT_TOO_LONG";
       message: string;
     };

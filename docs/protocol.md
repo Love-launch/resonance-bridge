@@ -109,7 +109,7 @@
 | `E_NOT_FOUND` | 404 | 房间不存在或已关闭 | 回到入口 |
 | `E_ROOM_FULL` | 409 | 两座已满 | 提示无法加入 |
 | `E_PHASE` | 409 | 当前阶段不允许该动作 | 按最新投影修正 UI |
-| `E_CONFLICT` | 409 | 同一段落被并发指定 | 以服务端投影为准 |
+| `E_CONFLICT` | 409 | 同一 `actionId` 被复用于**不同载荷** | 换一个新 `actionId` 重发 |
 | `E_TEXT_TOO_LONG` | 422 | 自由文本超长 | 截断后重提 |
 | `E_TEXT_DISABLED` | 409 | 房间未开启自由文本 | 改用语句卡，或下一局建房时打开开关 |
 | `E_TEXT_REJECTED` | 422 | 内容未通过入站审核（固定中性文案） | 换一种说法再试 |
@@ -121,6 +121,12 @@
 | `E_INTERNAL` | 500 | 服务端内部错误 | 重试一次，仍失败则报告 |
 
 错误码是**稳定契约**：新增码只能追加，不复用旧码含义。
+
+每个码都有一条真实产生路径（W5-5 校准）：
+
+- `E_VERSION`：`parseClientMessage` 先比 `v`，不匹配直接返回，不会被 schema 的 literal 校验混成 `E_SCHEMA`。
+- `E_TEXT_TOO_LONG`：schema 的超长 issue 自带该码，49 字起即返回它，而不是 `E_SCHEMA`。
+- `E_CONFLICT`：幂等缓存命中但载荷指纹不同（同一个 `actionId` 换了内容），回冲突而非吐出旧结果。
 
 ### 4.1 HTTP 端点
 

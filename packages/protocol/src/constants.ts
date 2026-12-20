@@ -42,7 +42,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   E_NOT_FOUND: "房间不存在或已关闭",
   E_ROOM_FULL: "房间已满",
   E_PHASE: "当前阶段不允许该操作",
-  E_CONFLICT: "该段落已被指定，以服务端进度为准",
+  E_CONFLICT: "同一操作标识不能用于不同内容，请刷新后重试",
   E_TEXT_TOO_LONG: "发言超出字数限制",
   E_TEXT_DISABLED: "这个房间没有开启自由文本，请用语句卡发言",
   // 审核拦截一律中性表述：不指责玩家、不解释命中了哪条规则、不公开规则细节

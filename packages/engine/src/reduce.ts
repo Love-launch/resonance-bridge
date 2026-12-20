@@ -209,8 +209,9 @@ function applySpeak(
   } else {
     if (!state.freeTextEnabled) return fail("E_TEXT_DISABLED", "这个房间没有开启自由文本");
     const text = freeText ?? "";
-    if (text.length === 0 || Array.from(text).length > MAX_FREE_TEXT_CODE_POINTS) {
-      return fail("E_SCHEMA", `自由文本需在 1~${MAX_FREE_TEXT_CODE_POINTS} 字之间`);
+    if (text.length === 0) return fail("E_SCHEMA", "自由文本不能为空");
+    if (Array.from(text).length > MAX_FREE_TEXT_CODE_POINTS) {
+      return fail("E_TEXT_TOO_LONG", `自由文本不得超过 ${MAX_FREE_TEXT_CODE_POINTS} 字`);
     }
   }
 

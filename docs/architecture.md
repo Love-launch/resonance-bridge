@@ -131,7 +131,7 @@ packages/testkit → packages/{protocol,engine}（仅测试用）
 | 项 | 规则 | 行为 |
 | --- | --- | --- |
 | 自由文本开关 | **房间级**，建房时确定（`room.create.freeText`），默认关闭 | 关闭时引擎拒绝文本发言（`E_TEXT_DISABLED`），界面只开放语句卡；开关状态通过投影 `freeTextEnabled` 如实下发 |
-| 长度上限 | 48 个 Unicode 码点 | 超出由协议 schema 直接拒（`E_SCHEMA`） |
+| 长度上限 | 48 个 Unicode 码点 | 超出由协议 schema 直接拒（`E_TEXT_TOO_LONG`），引擎侧二次校验同一码 |
 | 入站审核 | 事件生成**之前**、服务端统一执行，两个座位**对称** | 命中回 `E_TEXT_REJECTED` + 固定中性文案；不产生事件、不消耗回合、不写日志 |
 
 审核范围刻意收得很窄：站外联系方式（链接、邮箱、连续 7 位以上数字、社交账号关键词）、

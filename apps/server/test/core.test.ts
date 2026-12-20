@@ -162,6 +162,25 @@ describe("一整局", () => {
     expect((spoken[0]?.payload as { from: string }).from).toBe("peer");
   });
 
+  it("同一 actionId 换载荷时回 E_CONFLICT，不吐旧结果", () => {
+    const { server, a, b, roomId } = twoPlayers();
+    for (const [conn, act] of [
+      [a, "act-ready-a"],
+      [b, "act-ready-b"],
+    ] as const) {
+      server.handle(conn, { ...envelope("room.ready", { actionId: act, ready: true }), roomId });
+    }
+    server.handle(a, { ...envelope("room.start", { actionId: "act-start" }), roomId });
+
+    server.handle(a, { ...envelope("comm.speak", { actionId: "act-dup-01", mode: "text", text: "第一句" }), roomId });
+    server.handle(a, { ...envelope("comm.speak", { actionId: "act-dup-01", mode: "text", text: "换了内容" }), roomId });
+
+    const error = a.events.filter((event) => event.type === "error").at(-1);
+    expect((error?.payload as { code: string }).code).toBe("E_CONFLICT");
+    // 冲突不产生第二条发言：旧结果没有被静默重放，新内容也没有落地
+    expect(b.events.filter((event) => event.type === "comm.spoken")).toHaveLength(1);
+  });
+
   it("对方的线索文本从不出现在任一角色的下行消息里", () => {
     const { server, a, b, roomId } = twoPlayers();
     const loaded = content();
