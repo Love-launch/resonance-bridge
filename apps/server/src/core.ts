@@ -35,7 +35,7 @@ import { loadContent } from "@rb/content";
 import { listContentSummaries } from "./catalog.js";
 import { moderateText } from "./moderation.js";
 import { roomCode, ulid } from "./ids.js";
-import { DEFAULT_ACTION_RULE, DEFAULT_SPEAK_RULE, RateLimiter, type RateLimitRule } from "./rate.js";
+import { DEFAULT_ACTION_RULE, DEFAULT_ENTRY_RULE, DEFAULT_SPEAK_RULE, RateLimiter, type RateLimitRule } from "./rate.js";
 import { credentialsMatch, createCredential, hashCredential, newRoomId } from "./session.js";
 import { MemoryStore, type EventStore } from "./store.js";
 
@@ -53,8 +53,8 @@ interface Room {
   seq: number;
   connections: Partial<Record<Role, Connection>>;
   credentialHashes: Partial<Record<Role, string>>;
-  /** 幂等重放缓存：键是「角色:actionId」，值是载荷指纹与当时的出站事件。 */
-  replies: Map<string, { fingerprint: string; events: ServerEvent[] }>;
+  /** 幂等重放缓存：键是「角色:actionId」，值是载荷指纹、写入时间与当时的出站事件。 */
+  replies: Map<string, { fingerprint: string; at: number; events: ServerEvent[] }>;
   /** 由 AI 陪练占据的座位；`null` 表示两座都是真人。 */
   aiRole: Role | null;
   /** 最后一次有消息往来的时间，用于 TTL 回收。 */
@@ -63,6 +63,12 @@ interface Room {
 
 /** 空闲房间的默认存活时间：30 分钟。 */
 export const DEFAULT_ROOM_TTL_MS = 30 * 60_000;
+
+/** 幂等重放缓存的存活时间：远长于一次正常重发，又不至于撑满一场长局。 */
+export const DEFAULT_REPLY_TTL_MS = 10 * 60_000;
+
+/** 单个房间最多记住多少条重放回复；超出即淘汰最早的一条。 */
+export const MAX_REPLIES_PER_ROOM = 256;
 
 export interface GameServerOptions {
   store?: EventStore;
@@ -74,6 +80,11 @@ export interface GameServerOptions {
   roomTtlMs?: number;
   actionRule?: RateLimitRule;
   speakRule?: RateLimitRule;
+  /** 建房 / 加入 / 重连的按连接限流规则。 */
+  entryRule?: RateLimitRule;
+  /** 幂等回复缓存存活时间与单房间条数上限（仅测试用小值）。 */
+  replyTtlMs?: number;
+  maxRepliesPerRoom?: number;
   /** AI 陪练；默认规则引擎（零费用）。`hosted` 未接入时 AI 房间会被拒。 */
   aiCompanion?: AiCompanion;
 }
@@ -99,9 +110,14 @@ export class GameServer {
   private readonly contentProvider: (id: string) => EngineContent;
   private readonly contentCatalog: () => readonly ContentSummary[];
   private readonly roomTtlMs: number;
+  private readonly replyTtlMs: number;
+  private readonly maxRepliesPerRoom: number;
   private readonly actionLimiter: RateLimiter;
   private readonly speakLimiter: RateLimiter;
+  private readonly entryLimiter: RateLimiter;
   private readonly aiCompanion: AiCompanion;
+  /** 场景目录只读且不随房间变化：启动后算一次，`GET /content` 不再重复读盘。 */
+  private catalogCache: readonly ContentSummary[] | null = null;
 
   constructor(options: GameServerOptions = {}) {
     this.store = options.store ?? new MemoryStore();
@@ -109,8 +125,11 @@ export class GameServer {
     this.contentProvider = options.contentProvider ?? defaultContentProvider;
     this.contentCatalog = options.contentCatalog ?? (() => listContentSummaries());
     this.roomTtlMs = options.roomTtlMs ?? DEFAULT_ROOM_TTL_MS;
+    this.replyTtlMs = options.replyTtlMs ?? DEFAULT_REPLY_TTL_MS;
+    this.maxRepliesPerRoom = options.maxRepliesPerRoom ?? MAX_REPLIES_PER_ROOM;
     this.actionLimiter = new RateLimiter(options.actionRule ?? DEFAULT_ACTION_RULE);
     this.speakLimiter = new RateLimiter(options.speakRule ?? DEFAULT_SPEAK_RULE);
+    this.entryLimiter = new RateLimiter(options.entryRule ?? DEFAULT_ENTRY_RULE);
     this.aiCompanion = options.aiCompanion ?? createCompanion("rule");
   }
 
@@ -119,9 +138,10 @@ export class GameServer {
     return this.rooms.size;
   }
 
-  /** 场景目录（公开元数据），供 `GET /content` 使用。 */
+  /** 场景目录（公开元数据），供 `GET /content` 使用；首次调用后缓存。 */
   listContent(): readonly ContentSummary[] {
-    return this.contentCatalog();
+    if (!this.catalogCache) this.catalogCache = this.contentCatalog();
+    return this.catalogCache;
   }
 
   handle(connection: Connection, raw: unknown): void {
@@ -132,6 +152,15 @@ export class GameServer {
     }
 
     const message = parsed.value;
+    // 建房 / 加入 / 重连没有房间可归属，按连接限流；否则脚本可以无限建房占内存
+    if (message.type === "room.create" || message.type === "room.join" || message.type === "session.resume") {
+      if (!this.entryLimiter.take(connection.id, this.now())) {
+        const actionId = "actionId" in message.payload ? message.payload.actionId : undefined;
+        this.sendError(connection, "E_RATE_LIMITED", "操作过于频繁，请稍后再试", actionId);
+        return;
+      }
+    }
+
     switch (message.type) {
       case "room.create":
         this.createRoom(connection, message.payload);
@@ -169,30 +198,43 @@ export class GameServer {
    * @returns 本次回收的房间数
    */
   sweep(): number {
-    if (this.roomTtlMs <= 0) return 0;
     const now = this.now();
     let reclaimed = 0;
 
-    for (const room of [...this.rooms.values()]) {
-      if (now - room.lastActivityAt < this.roomTtlMs) continue;
-      reclaimed += 1;
+    if (this.roomTtlMs > 0) {
+      for (const room of [...this.rooms.values()]) {
+        if (now - room.lastActivityAt < this.roomTtlMs) continue;
+        reclaimed += 1;
 
-      for (const role of ["a", "b"] as const) {
-        const target = room.connections[role];
-        if (!target) continue;
-        this.sendError(target, "E_TIMEOUT", "房间长时间无活动，已回收", undefined);
-        this.bindings.delete(target.id);
-        delete room.connections[role];
-      }
-      for (const [connectionId, binding] of this.bindings) {
-        if (binding.roomId === room.roomId) this.bindings.delete(connectionId);
-      }
-      for (const [hash, entry] of this.credentialIndex) {
-        if (entry.roomId === room.roomId) this.credentialIndex.delete(hash);
-      }
+        for (const role of ["a", "b"] as const) {
+          const target = room.connections[role];
+          if (!target) continue;
+          this.sendError(target, "E_TIMEOUT", "房间长时间无活动，已回收", undefined);
+          this.bindings.delete(target.id);
+          delete room.connections[role];
+        }
+        for (const [connectionId, binding] of this.bindings) {
+          if (binding.roomId === room.roomId) this.bindings.delete(connectionId);
+        }
+        for (const [hash, entry] of this.credentialIndex) {
+          if (entry.roomId === room.roomId) this.credentialIndex.delete(hash);
+        }
 
-      this.rooms.delete(room.roomId);
-      this.byCode.delete(room.code);
+        this.rooms.delete(room.roomId);
+        this.byCode.delete(room.code);
+      }
+    }
+
+    // 回收房间之外，还要清掉两类只增不减的内存：限流窗口外的空键、过期的幂等回复
+    this.actionLimiter.prune(now);
+    this.speakLimiter.prune(now);
+    this.entryLimiter.prune(now);
+    if (this.replyTtlMs > 0) {
+      for (const room of this.rooms.values()) {
+        for (const [key, reply] of room.replies) {
+          if (now - reply.at >= this.replyTtlMs) room.replies.delete(key);
+        }
+      }
     }
 
     return reclaimed;
@@ -206,6 +248,8 @@ export class GameServer {
     this.credentialIndex.clear();
     this.actionLimiter.clear();
     this.speakLimiter.clear();
+    this.entryLimiter.clear();
+    this.catalogCache = null;
   }
 
   /* ------------------------------------------------------------------ */
@@ -390,7 +434,15 @@ export class GameServer {
     }
 
     const outgoing = this.commit(room, action, result.state, result.events, binding.role);
-    if (replyKey) room.replies.set(replyKey, { fingerprint: digest(payload), events: outgoing });
+    if (replyKey) {
+      room.replies.set(replyKey, { fingerprint: digest(payload), at: this.now(), events: outgoing });
+      // 长局里 actionId 是无限的：超过上限就淘汰最早一条，避免单房间无限增长
+      while (room.replies.size > this.maxRepliesPerRoom) {
+        const oldest = room.replies.keys().next().value;
+        if (oldest === undefined) break;
+        room.replies.delete(oldest);
+      }
+    }
 
     if (type === "room.leave") {
       delete room.connections[binding.role];

@@ -59,6 +59,7 @@
   不产生事件、不消耗回合、不写日志。响应不说明命中哪条规则，也不复述原文。
 - **体积**：单帧 ≤ 8 KiB（`MAX_MESSAGE_BYTES`），超出 → `E_TOO_LARGE` 并关闭连接（1009）。
 - **频率**：服务端按「房间 + 座位」限流，超限 → `E_RATE_LIMITED`；同一 `actionId` 的幂等重放不计入额度。
+  `room.create` / `room.join` / `session.resume` 没有房间可归属，改按**连接**限流（10 次 / 60 秒）。
   具体阈值是实现参数，见 [architecture.md](architecture.md) §3.4。
 - **陪练**：`room.create.withAi` 让 b 座由规则陪练占据——入座即就绪、不发票证，真人尝试加入返回 `E_ROOM_FULL`；
   陪练在玩家每次动作之后最多出一手，与玩家共用同一套限流与入站审核。`AI_ENGINE=hosted` 时建房返回 `E_AI_UNAVAILABLE`。

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, type ServerEvent } from "@rb/protocol";
 import { GameServer, type Connection } from "../src/core.js";
+import { RateLimiter } from "../src/rate.js";
 
 const ULID = "01JBR1DGE" + "0".repeat(17);
 const T0 = 1_766_000_000_000;
@@ -134,5 +135,96 @@ describe("限流", () => {
     server.handle(a, { ...envelope("room.start", { actionId: "act-start" }), roomId });
     expect(errorCount(a.events)).toBe(before);
     expect(a.events.filter((event) => event.type === "room.started")).toHaveLength(2);
+  });
+});
+
+describe("入口限流与内存回收（W5-6）", () => {
+  it("同一连接连刷建房会撞 E_RATE_LIMITED，其他连接不受影响，窗口过后恢复", () => {
+    let clock = T0;
+    const server = new GameServer({ now: () => clock, roomTtlMs: 0, entryRule: { limit: 2, windowMs: 1_000 } });
+    const a = recorder("conn-a");
+    for (let i = 1; i <= 2; i += 1) {
+      server.handle(a, envelope("room.create", { actionId: `act-create-${i}`, contentId: "bridge-01", displayName: "玩家A" }));
+    }
+    expect(errorCode(a.events)).toBeUndefined();
+    expect(server.roomCount).toBe(2);
+
+    server.handle(a, envelope("room.create", { actionId: "act-create-3", contentId: "bridge-01", displayName: "玩家A" }));
+    expect(errorCode(a.events)).toBe("E_RATE_LIMITED");
+    // 被限流的那次没有建房：房间数不涨
+    expect(server.roomCount).toBe(2);
+
+    const b = recorder("conn-b");
+    server.handle(b, envelope("room.create", { actionId: "act-create-b1", contentId: "bridge-01", displayName: "玩家B" }));
+    expect(errorCode(b.events)).toBeUndefined();
+
+    clock = T0 + 1_100;
+    server.handle(a, envelope("room.create", { actionId: "act-create-4", contentId: "bridge-01", displayName: "玩家A" }));
+    expect(server.roomCount).toBe(4);
+  });
+
+  it("场景目录只读一次，多次请求走缓存", () => {
+    let calls = 0;
+    const server = new GameServer({
+      contentCatalog: () => {
+        calls += 1;
+        return [];
+      },
+    });
+    server.listContent();
+    server.listContent();
+    server.listContent();
+    expect(calls).toBe(1);
+  });
+
+  it("RateLimiter.prune 清掉窗口外的键，不在内存里长期堆积", () => {
+    const limiter = new RateLimiter({ limit: 1, windowMs: 1_000 });
+    limiter.take("conn-a", T0);
+    limiter.take("conn-b", T0);
+    expect(limiter.size).toBe(2);
+    expect(limiter.prune(T0 + 500)).toBe(0);
+    expect(limiter.prune(T0 + 1_001)).toBe(2);
+    expect(limiter.size).toBe(0);
+  });
+
+  it("幂等回复缓存有条数上限：超出后最早的键被淘汰", () => {
+    const server = new GameServer({
+      now: () => T0,
+      roomTtlMs: 0,
+      actionRule: { limit: 100, windowMs: 1_000 },
+      speakRule: { limit: 100, windowMs: 1_000 },
+      maxRepliesPerRoom: 1,
+    });
+    const { a, roomId } = playingRoom(server);
+    const speak = (n: number) => ({
+      ...envelope("comm.speak", { actionId: `act-lru-${n}`, mode: "text", text: `第${n}句` }),
+      roomId,
+    });
+
+    server.handle(a, speak(1));
+    server.handle(a, speak(2));
+    // 上限为 1，act-lru-1 已被淘汰：重放它会被当成新动作执行
+    server.handle(a, speak(1));
+    expect(a.events.filter((event) => event.type === "comm.spoken")).toHaveLength(3);
+  });
+
+  it("sweep 会清掉过期回复，之后同一 actionId 重新生效", () => {
+    let clock = T0;
+    const server = new GameServer({
+      now: () => clock,
+      roomTtlMs: 0,
+      replyTtlMs: 500,
+      actionRule: { limit: 100, windowMs: 1_000_000 },
+      speakRule: { limit: 100, windowMs: 1_000_000 },
+    });
+    const { a, roomId } = playingRoom(server);
+    const speak = { ...envelope("comm.speak", { actionId: "act-ttl-01", mode: "text", text: "第一句" }), roomId };
+
+    server.handle(a, speak);
+    clock = T0 + 600;
+    server.sweep();
+    server.handle(a, speak);
+
+    expect(a.events.filter((event) => event.type === "comm.spoken")).toHaveLength(2);
   });
 });
