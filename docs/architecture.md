@@ -174,6 +174,10 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 规范化规则（规范化 JSON，简称 CFJ）：键按 Unicode 码点升序；无尾随空白；数字用最短表示；
 字符串按 UTF-8 编码参与哈希；数组保序。两侧实现必须一致，`packages/testkit` 提供共享实现与向量。
 
+客户端处理：`viewHash` 对不上时**丢弃这一份投影**，继续显示上一份通过校验的投影，整间房转只读，
+并给出显式告警（`apps/web/src/roomState.ts`）。只有收到新的合法投影才恢复可操作——
+既不会把被改过的内容渲染出去，也不会因为一次中间层故障让界面停在错误数据上。
+
 ### 4.3 回放
 
 `pnpm sim` 从事件日志重建状态并与落库快照比对：不一致即失败，并输出首个分歧事件及其 `eventHash`。

@@ -258,12 +258,23 @@ function labelOfStatus(status: string): string {
 }
 
 function Room({ view, state, room }: { view: RoleView; state: RoomState; room: UseRoom }) {
-  const can = (action: string) => view.actions.includes(action as RoleView["actions"][number]);
+  // 校验失败时整间房转只读：展示的是上一份可信投影，任何动作都不放行
+  const can = (action: string) =>
+    state.hashOk && view.actions.includes(action as RoleView["actions"][number]);
   const myReady = view.role === "a" ? (state.seats?.a ?? false) : (state.seats?.b ?? false);
   const [acked, setAcked] = useState(false);
 
   return (
     <>
+      {!state.hashOk && (
+        <section className="card errors" role="alert" data-testid="hash-warning">
+          <h2>投影校验失败，已转为只读</h2>
+          <p>
+            收到的投影与 viewHash 不一致：界面保留的是<strong>上一份</strong>通过校验的内容，不会渲染被改动过的数据。
+            在此期间所有操作关闭；若怀疑是连接问题，可点顶栏「重新连接」。
+          </p>
+        </section>
+      )}
       <section className="card">
         <div className="room-head">
           <h2>
@@ -302,7 +313,7 @@ function Room({ view, state, room }: { view: RoleView; state: RoomState; room: U
           <div>
             <dt>投影校验</dt>
             <dd className={state.hashOk ? "ok" : "warn"}>
-              {state.hashOk ? "viewHash 一致" : "viewHash 不一致，请联系维护者"}
+              {state.hashOk ? "viewHash 一致" : "viewHash 不一致，已转只读"}
             </dd>
           </div>
         </dl>

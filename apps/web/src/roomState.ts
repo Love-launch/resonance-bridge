@@ -104,7 +104,11 @@ export function applyServerEvent(state: RoomState, raw: unknown): RoomState {
     case "view.sync":
     case "view.patch": {
       const view = message.payload.view;
-      return { ...base, roomId, view, hashOk: verifyViewHash(view), lastEvent: message.type };
+      if (!verifyViewHash(view)) {
+        // 校验失败：**保留上一份可信投影**并转只读，绝不把被改过的内容渲染出去
+        return { ...base, roomId, hashOk: false, lastEvent: message.type };
+      }
+      return { ...base, roomId, view, hashOk: true, lastEvent: message.type };
     }
     case "error": {
       return {
