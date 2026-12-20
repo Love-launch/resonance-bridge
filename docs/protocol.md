@@ -76,7 +76,7 @@
 | `room.joined` | 已入座 | `role`、`seatCount`、`credential` | `room.join` |
 | `room.seatChanged` | 座位变化 | `seats[{role, ready, online}]` | `room.*` |
 | `room.started` | 开局 | `contentVersion`、`dealPreview`（仅公开信息） | `room.start` |
-| `comm.spoken` | 发言已生效 | `from`（`"self"` \| `"peer"`）、`mode`、`cardId?`、`text?`、`turn` | `comm.speak` |
+| `comm.spoken` | 发言已生效 | `from`（`"self"` \| `"peer"`）、`mode`、`cardId?`、`text?`（仅 `text` 模式）、`turn` | `comm.speak` |
 | `bridge.assigned` | 段落已定 | `segment`、`status`（`"pending"` \| `"confirmed"`） | `bridge.assign` |
 | `bridge.settled` | 桥梁已结算 | `outcome`（`"built"` \| `"failed"`）、`reasonCode` | `bridge.submit` / 回合耗尽 |
 | `debrief.ready` | 复盘可用 | `debrief`（沟通方式维度的观察，不含评价人） | 结算后 |
@@ -96,6 +96,8 @@
   投影体积在阶段一是可接受的；将来若需字段级增量，必须升协议版本（信封 `v`）并保留整份兜底。
 - **`seq` 与 `viewHash` 在投影内**：不再在事件 `payload` 顶层重复，避免两处不一致。
 - **`from` 按接收者改写**：引擎产出 `comm.spoken` 时 `from` 为 `"self"`，服务端发给另一位玩家时改为 `"peer"`。
+- **`comm.spoken` 的 `text` 仅限 `text` 模式**：卡模式的事件携带 `text` 会被 schema 拒（防御纵深，
+  与动作侧的互斥规则对称）；引擎本就只写卡片文案，这一层挡的是将来某次改动或中间层拼接。
 - **`debrief.ack` 不改变权威状态**：它只是「已读」标记，因此不落事件、不参与回放。
 
 ---
