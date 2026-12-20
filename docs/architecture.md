@@ -239,6 +239,10 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 重连流程：凭证校验 → 判定座位 → 下发当前 `RoleView` 全量快照（含 `seq` 与 `viewHash`）→ 恢复增量流。
 重连**不重放对方的动作**，只重放投影。
 
+客户端侧（W5-2）：连接建立后**先补发 `session.resume`**（凭证 + 已见最大 `seq`），再补发断线期间
+攒下的动作——顺序反了那些动作会被判 `E_UNAUTHENTICATED`。重连入口常驻顶栏，断线后不必回入口页；
+主动「离开房间」会清掉本地凭证，之后不再自动认领座位。e2e 见 `apps/web/e2e/reconnect.spec.ts`。
+
 ---
 
 ## 7. 内容与场景
@@ -295,7 +299,7 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 | 状态 | 只保存最近一次 `RoleView` + 增量缓冲；不保存“完整局” |
 | 渲染 | 组件不直接访问 socket；经一层 `useRoom()` 暴露只读投影与动作发送 |
 | 乐观更新 | 仅限纯展示反馈（如“发送中”），任何影响判定的展示都等投影确认 |
-| 断线 | 显示明确状态，不静默重试到无限；提供“重新连接”入口 |
+| 断线 | 显示明确状态，不静默重试到无限；「重新连接」入口常驻顶栏，重连先发 `session.resume` 找回座位 |
 | 无障碍 | 见 §9.1：键盘可完成、焦点环常显、对比度达标、语义标签齐全 |
 
 **禁止**：客户端计算最终分数、客户端推断对方线索、客户端决定胜负。

@@ -51,10 +51,16 @@ export function useRoom(url: string = serverUrl()): UseRoom {
   const outboxRef = useRef<string[]>([]);
   // 动作回调要读最新 roomId，但不应因每次投影更新而重建
   const roomIdRef = useRef<string | null>(null);
+  // 重连要用凭证与已见序号「找回座位」，同样走 ref，避免闭包读到旧值
+  const credentialRef = useRef<string | null>(null);
+  const lastSeqRef = useRef(0);
+  const leftRef = useRef(false);
 
   useEffect(() => {
     roomIdRef.current = state.roomId;
-  }, [state.roomId]);
+    credentialRef.current = state.credential;
+    lastSeqRef.current = state.lastSeq;
+  }, [state.roomId, state.credential, state.lastSeq]);
 
   const connect = useCallback(() => {
     socketRef.current?.close();
@@ -62,10 +68,27 @@ export function useRoom(url: string = serverUrl()): UseRoom {
 
     const socket = new WebSocket(url);
     socketRef.current = socket;
+    // e2e 需要一个可控的「断线」；只在 dev server 里挂，生产构建不含此分支
+    if (import.meta.env.DEV) {
+      (window as unknown as { __rbSocket?: WebSocket }).__rbSocket = socket;
+    }
 
     socket.addEventListener("open", () => {
       if (socketRef.current !== socket) return;
       setState((previous) => ({ ...previous, status: "open" }));
+      // 先凭会话凭证找回座位，再补发断线期间攒下的动作（否则那些动作会被判未认证）
+      const credential = credentialRef.current;
+      if (credential && !leftRef.current) {
+        socket.send(
+          JSON.stringify({
+            v: PROTOCOL_VERSION,
+            type: "session.resume",
+            id: ulid(),
+            ts: Date.now(),
+            payload: { credential, lastSeq: lastSeqRef.current },
+          }),
+        );
+      }
       // 把建立连接期间攒下的动作按顺序发出去
       const pending = outboxRef.current;
       outboxRef.current = [];
@@ -123,6 +146,7 @@ export function useRoom(url: string = serverUrl()): UseRoom {
 
   const createRoom = useCallback(
     (contentId: string, displayName: string, freeText = false, withAi = false) => {
+      leftRef.current = false;
       send({
         v: PROTOCOL_VERSION,
         type: "room.create",
@@ -136,6 +160,7 @@ export function useRoom(url: string = serverUrl()): UseRoom {
 
   const joinRoom = useCallback(
     (code: string, displayName: string) => {
+      leftRef.current = false;
       // 加入方不会收到 room.created；房间码就是自己输入的这串，本地先记住
       setState((previous) => ({ ...previous, code: code.toUpperCase() }));
       send({
@@ -168,7 +193,14 @@ export function useRoom(url: string = serverUrl()): UseRoom {
     [dispatch],
   );
   const ackDebrief = useCallback(() => dispatch("debrief.ack", {}, "ack"), [dispatch]);
-  const leaveRoom = useCallback(() => dispatch("room.leave", {}, "leave"), [dispatch]);
+  const leaveRoom = useCallback(() => {
+    dispatch("room.leave", {}, "leave");
+    // 主动离开后不再凭旧凭证找回座位，并回到入口页
+    leftRef.current = true;
+    credentialRef.current = null;
+    roomIdRef.current = null;
+    setState((previous) => ({ ...initialState, status: previous.status }));
+  }, [dispatch]);
 
   return {
     state,

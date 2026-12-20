@@ -37,6 +37,8 @@ export interface RoomState {
   debrief: Debrief | null;
   /** 双方就绪状态；来自 `room.seatChanged`，用于「就绪/取消就绪」的按钮文案。 */
   seats: { a: boolean; b: boolean } | null;
+  /** 收到过的最大事件序号；断线重连时作为 `session.resume.lastSeq` 上报。 */
+  lastSeq: number;
 }
 
 export const initialState: RoomState = {
@@ -51,6 +53,7 @@ export const initialState: RoomState = {
   spoken: [],
   debrief: null,
   seats: null,
+  lastSeq: 0,
 };
 
 export function verifyViewHash(view: RoleView): boolean {
@@ -66,20 +69,25 @@ export function applyServerEvent(state: RoomState, raw: unknown): RoomState {
   const message: ServerEvent = parsed.value;
   // 信封里的 roomId 是可信来源：加入方没有 room.created，但每个投影都带 roomId
   const roomId = message.roomId ?? state.roomId;
+  // 记下已见的最大序号，重连时原样上报，服务端据此判断要不要补发
+  const base: RoomState = {
+    ...state,
+    lastSeq: typeof message.seq === "number" ? Math.max(state.lastSeq, message.seq) : state.lastSeq,
+  };
 
   switch (message.type) {
     case "room.created": {
       // 房间标识在 payload 里（创建方没有信封 roomId）
       const payload = message.payload;
-      return { ...state, code: payload.code, roomId: payload.roomId, credential: payload.credential, lastEvent: message.type };
+      return { ...base, code: payload.code, roomId: payload.roomId, credential: payload.credential, lastEvent: message.type };
     }
     case "room.joined": {
-      return { ...state, roomId, credential: message.payload.credential, lastEvent: message.type };
+      return { ...base, roomId, credential: message.payload.credential, lastEvent: message.type };
     }
     case "room.seatChanged": {
       const seats = { a: false, b: false };
       for (const seat of message.payload.seats) seats[seat.role] = seat.ready;
-      return { ...state, roomId, seats, lastEvent: message.type };
+      return { ...base, roomId, seats, lastEvent: message.type };
     }
     case "comm.spoken": {
       const { from, mode, cardId, text, turn } = message.payload;
@@ -91,12 +99,12 @@ export function applyServerEvent(state: RoomState, raw: unknown): RoomState {
       };
     }
     case "debrief.ready": {
-      return { ...state, roomId, debrief: message.payload.debrief, lastEvent: message.type };
+      return { ...base, roomId, debrief: message.payload.debrief, lastEvent: message.type };
     }
     case "view.sync":
     case "view.patch": {
       const view = message.payload.view;
-      return { ...state, roomId, view, hashOk: verifyViewHash(view), lastEvent: message.type };
+      return { ...base, roomId, view, hashOk: verifyViewHash(view), lastEvent: message.type };
     }
     case "error": {
       return {
@@ -107,6 +115,6 @@ export function applyServerEvent(state: RoomState, raw: unknown): RoomState {
       };
     }
     default:
-      return { ...state, roomId, lastEvent: message.type };
+      return { ...base, roomId, lastEvent: message.type };
   }
 }

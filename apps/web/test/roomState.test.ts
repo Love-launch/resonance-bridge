@@ -124,4 +124,14 @@ describe("客户端投影归约", () => {
     );
     expect(next.debrief?.observations).toHaveLength(2);
   });
+
+  it("记录已见最大 seq，供重连时 session.resume 上报", () => {
+    let state = applyServerEvent(initialState, { ...envelope("view.sync", { view: makeView() }), seq: 7 });
+    expect(state.lastSeq).toBe(7);
+    // 乱序或重复的较小序号不回退
+    state = applyServerEvent(state, { ...envelope("room.seatChanged", { seats: [] }), seq: 4 });
+    expect(state.lastSeq).toBe(7);
+    state = applyServerEvent(state, { ...envelope("view.patch", { view: makeView() }), seq: 9 });
+    expect(state.lastSeq).toBe(9);
+  });
 });
