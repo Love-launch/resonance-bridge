@@ -51,6 +51,9 @@
 - **权限**：动作必须来自该房间对应座位的凭证持有者，否则 `E_FORBIDDEN`。
 - **阶段**：不在允许阶段 → `E_PHASE`。
 - **限长**：自由文本 ≤ 40 字（按 Unicode 码点计），超出 → `E_TEXT_TOO_LONG`。
+- **体积**：单帧 ≤ 8 KiB（`MAX_MESSAGE_BYTES`），超出 → `E_TOO_LARGE` 并关闭连接（1009）。
+- **频率**：服务端按「房间 + 座位」限流，超限 → `E_RATE_LIMITED`；同一 `actionId` 的幂等重放不计入额度。
+  具体阈值是实现参数，见 [architecture.md](architecture.md) §3.4。
 
 ---
 
@@ -100,6 +103,7 @@
 | `E_PHASE` | 409 | 当前阶段不允许该动作 | 按最新投影修正 UI |
 | `E_CONFLICT` | 409 | 同一段落被并发指定 | 以服务端投影为准 |
 | `E_TEXT_TOO_LONG` | 422 | 自由文本超长 | 截断后重提 |
+| `E_TOO_LARGE` | 413 | 单帧消息超过体积上限 | 拆小消息，不要重试同一帧 |
 | `E_CONTENT_UNAVAILABLE` | 422 | 指定内容不存在或校验失败 | 换内容或联系维护者 |
 | `E_RATE_LIMITED` | 429 | 发言频率超限 | 退避后重试 |
 | `E_TIMEOUT` | 408 | 回合或房间超时 | 提示已结束 |

@@ -24,21 +24,30 @@
 
 ## 状态
 
-W1-4 已落地最小闭环：
+W2-3 在 W1-4 的最小闭环上补了**加固**：
 
 | 能力 | 位置 |
 | --- | --- |
 | 与传输无关的核心 | `src/core.ts`：房间注册、凭证摘要、动作映射、事件追加、按角色投影广播 |
-| 传输层 | `src/http.ts`：`GET /healthz` + `WS /ws`（只做接线） |
+| 传输层 | `src/http.ts`：`GET /healthz` + `WS /ws`；单帧体积上限 |
 | 凭证 | `src/session.ts`：`rb_sess_` + 32 字符，服务端只存 sha256 摘要 |
 | 事件日志 | `src/store.ts`：默认内存；`RB_DB=path` 用 `node:sqlite` 落盘（失败自动退回内存并警告） |
-| 启动 | `src/index.ts`：`PORT` / `RB_DB` 两个环境变量，不读取任何模型密钥 |
+| 限流 | `src/rate.ts`：滑动窗口，按「房间 + 座位」计数 |
+| 启动 | `src/index.ts`：`PORT` / `RB_DB` / `RB_ROOM_TTL_MS` / `RB_SWEEP_MS`，不读取任何模型密钥 |
+
+| 加固项 | 默认值 | 行为 |
+| --- | --- | --- |
+| 房间空闲回收 | 30 分钟（`RB_ROOM_TTL_MS`） | 定时 `sweep()`（`RB_SWEEP_MS`，默认 60 秒）；回收后房间码与凭证失效，在线连接收到 `E_TIMEOUT` |
+| 动作限流 | 30 次 / 10 秒 / 座位 | 超限 `E_RATE_LIMITED`；同一 `actionId` 的幂等重放走缓存，不消耗额度 |
+| 发言限流 | 3 次 / 10 秒 / 座位 | 同上，比动作更紧 |
+| 单帧体积 | 8 KiB（`MAX_MESSAGE_BYTES`） | 超过返回 `E_TOO_LARGE` 并以 1009 关闭；帧层 16 KiB 兜底 |
 
 已实现：创建/加入房间、6 位房间码、就绪与开局、发言、指定段落、提交桥梁、复盘已读、
-断线重连（`session.resume`）、`actionId` 幂等、`seq` 单调、双人投影隔离。
+断线重连（`session.resume`）、`actionId` 幂等、`seq` 单调、双人投影隔离、
+房间 TTL 回收、发言与动作限流、消息体积上限、`SqliteStore.count()`（按房间计数，落盘后可复核）。
 
-尚未实现（后续工作包）：发言频率限制（`E_RATE_LIMITED` 暂未触发）、房间超时回收、
-速率与体积上限、多实例共享存储。
+尚未实现（后续工作包）：多实例共享存储与房间归属、观测指标导出。
 
 **不变量**：任何一条下行消息都由 `RoleView` 渲染而来；对方的线索文本与 id 不会出现在
 任一角色的消息里 —— 由 `apps/server/test/core.test.ts` 的全量消息扫描守住。
+事件行数必须等于该房间最后一条事件的 `seq`，由 `apps/server/test/store.test.ts` 在真实落盘路径上断言。
