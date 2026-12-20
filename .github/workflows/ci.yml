@@ -68,9 +68,64 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: gitleaks
+      - name: gitleaks（PR 只扫 base..HEAD，main 扫全历史）
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
           V=8.18.2
           curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${V}/gitleaks_${V}_linux_x64.tar.gz" | tar -xz gitleaks
-          ./gitleaks detect --source . --redact -v --log-opts="--all"
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ -n "${BASE_REF}" ]; then
+            git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+            ./gitleaks detect --source . --redact -v --log-opts="origin/${BASE_REF}..HEAD"
+          else
+            # main 上的合并提交走全历史，兜住「base 里已有但 PR 没碰」的情况
+            ./gitleaks detect --source . --redact -v --log-opts="--all"
+          fi
+
+  typecheck:
+    name: typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # workspace 包的 types 指向 dist，先构建再类型检查
+      - run: pnpm build
+      - run: pnpm typecheck
+
+  test-engine:
+    name: test:engine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:engine
+
+  test-isolation:
+    name: test:isolation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:isolation
