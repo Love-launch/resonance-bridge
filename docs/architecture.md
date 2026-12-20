@@ -281,9 +281,19 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 | 渲染 | 组件不直接访问 socket；经一层 `useRoom()` 暴露只读投影与动作发送 |
 | 乐观更新 | 仅限纯展示反馈（如“发送中”），任何影响判定的展示都等投影确认 |
 | 断线 | 显示明确状态，不静默重试到无限；提供“重新连接”入口 |
-| 无障碍 | 线索卡可键盘遍历；颜色不作为唯一信息通道 |
+| 无障碍 | 见 §9.1：键盘可完成、焦点环常显、对比度达标、语义标签齐全 |
 
 **禁止**：客户端计算最终分数、客户端推断对方线索、客户端决定胜负。
+
+### 9.1 可访问性基线（W3-5）
+
+| 项 | 做法 | 守住它的地方 |
+| --- | --- | --- |
+| 键盘可操作 | 所有动作都是原生 `<button>` / `<select>`，Tab 顺序即 DOM 顺序；入口与就绪可纯键盘完成 | `apps/web/e2e/accessibility.spec.ts` |
+| 焦点可见 | `:focus-visible` 统一画 2px 焦点环（`--focus`），鼠标点击不留框 | 同上 + `apps/web/test/contrast.test.ts` |
+| 对比度 | 正文与次要文字 ≥ 4.5:1，焦点环 ≥ 3:1；禁用态不透明度不低于 0.5 | `apps/web/test/contrast.test.ts`（直接读 CSS 变量算 WCAG 比值） |
+| 语义标签 | `main` 地标、`h1/h2` 层级、列表带 `aria-label`、阶段徽标 `role=status` + `aria-live=polite`、就绪按钮 `aria-pressed` | `apps/web/e2e/accessibility.spec.ts` |
+| 颜色不是唯一通道 | 桥梁段落的「待确认 / 已确认」用文字标注，不只靠边框颜色 | 同上 |
 
 `apps/web/src/dev/hotseat/` 若存在，属于非产品路径：无信息隔离、不得用于联机、CI 不构建该入口。
 

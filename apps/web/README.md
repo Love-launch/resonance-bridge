@@ -33,10 +33,19 @@ W2-2 已按 `RoleView.actions` 白名单开放玩法动作：
 | WebSocket 连接与动作发送 | `src/useRoom.ts`（`VITE_WS_URL` 可覆盖默认 `ws://localhost:8787/ws`） |
 | 消息归约 + `viewHash` 校验 | `src/roomState.ts`（哈希不一致时界面明确告警，不静默渲染） |
 | 界面 | `src/App.tsx`：房间入口、本方线索、公开桥段、语句卡发言、指定段落、提交桥梁、复盘已读 |
-| 单测 | `test/roomState.test.ts`（归约与哈希校验） |
+| 单测 | `test/roomState.test.ts`（归约与哈希校验）、`test/contrast.test.ts`（配色对比度 ≥ 4.5:1） |
 | 双浏览器端到端 | `e2e/dual-browser.spec.ts`（整局：6+2 次发言、6 段指定、提交、复盘已读；`pnpm test:e2e`，根目录执行） |
+| 可访问性端到端 | `e2e/accessibility.spec.ts`（纯键盘入房 + 焦点环 2px + `role=status` / `aria-label` / `aria-pressed`） |
 
 按钮只按投影里的 `actions` 开放：不在白名单的动作直接禁用，不做本地推算，也不存在「能点但服务端不支持」的路径。
+
+## 可访问性基线（W3-5）
+
+- **键盘**：所有动作都是原生按钮与下拉，Tab 顺序即 DOM 顺序；入口（填名字 → 建房）与「我已就绪」可纯键盘完成。
+- **焦点可见**：`:focus-visible` 统一 2px 焦点环（`--focus`），鼠标点击不留框；e2e 会读 `getComputedStyle` 断言它真的生效。
+- **对比度**：正文/次要文字 ≥ 4.5:1、焦点环 ≥ 3:1、禁用态不透明度 ≥ 0.5；`test/contrast.test.ts` 直接解析 `styles.css` 的 CSS 变量算 WCAG 比值，改配色即被拦住。
+- **语义**：`main` 地标、`h1/h2` 层级；线索与桥梁进度是带 `aria-label` 的列表；阶段徽标 `role=status` + `aria-live=polite`（阶段变化会被播报）；
+  语句卡按钮的名称是「说出：<卡片文案>」；桥梁段落用「待确认 / 已确认」文字标注，不只靠边框颜色。
 
 端到端会起两个真实进程（`apps/server` 内存存储 + Vite dev，`--strictPort` 占 5173），用两个浏览器上下文各连一条 WebSocket。
 它跑的是**整局**，同时充当限流校准的测量样本：结尾打印一行 `[calibration]`（整局耗时、单侧发言连发跨度、动作数），

@@ -6,11 +6,21 @@
   --muted: #93a4b5;
   --accent: #4fb3a5;
   --warn: #e0a458;
+  /* 对方发言的标签色；单独一档便于对比度单测直接读变量 */
+  --peer: #9dbcf7;
+  /* 焦点环单独一档：在 accent 按钮上也看得见（对比度见 apps/web/test/contrast.test.ts） */
+  --focus: #7fe3d4;
   font-family: "Noto Sans SC", "Segoe UI", system-ui, sans-serif;
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* 键盘焦点必须可见：只在 :focus-visible 下画环，鼠标点击不会留下框 */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 body {
@@ -129,7 +139,8 @@ button {
 }
 
 button:disabled {
-  opacity: 0.45;
+  /* 禁用态仍要读得清：0.45 时次要按钮的灰字对比度不够 */
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
@@ -210,7 +221,7 @@ button.small {
 
 .who.peer {
   border-color: #5b8def;
-  color: #9dbcf7;
+  color: var(--peer);
 }
 
 .who.self {
