@@ -24,5 +24,21 @@
 
 ## 状态
 
-首提**无 `package.json`**，仅占位。W1 从“房间 + 事件写入 + 投影广播”的最小闭环开始，
-协议以 [docs/protocol.md](../../docs/protocol.md) 为准。
+W1-4 已落地最小闭环：
+
+| 能力 | 位置 |
+| --- | --- |
+| 与传输无关的核心 | `src/core.ts`：房间注册、凭证摘要、动作映射、事件追加、按角色投影广播 |
+| 传输层 | `src/http.ts`：`GET /healthz` + `WS /ws`（只做接线） |
+| 凭证 | `src/session.ts`：`rb_sess_` + 32 字符，服务端只存 sha256 摘要 |
+| 事件日志 | `src/store.ts`：默认内存；`RB_DB=path` 用 `node:sqlite` 落盘（失败自动退回内存并警告） |
+| 启动 | `src/index.ts`：`PORT` / `RB_DB` 两个环境变量，不读取任何模型密钥 |
+
+已实现：创建/加入房间、6 位房间码、就绪与开局、发言、指定段落、提交桥梁、复盘已读、
+断线重连（`session.resume`）、`actionId` 幂等、`seq` 单调、双人投影隔离。
+
+尚未实现（后续工作包）：发言频率限制（`E_RATE_LIMITED` 暂未触发）、房间超时回收、
+速率与体积上限、多实例共享存储。
+
+**不变量**：任何一条下行消息都由 `RoleView` 渲染而来；对方的线索文本与 id 不会出现在
+任一角色的消息里 —— 由 `apps/server/test/core.test.ts` 的全量消息扫描守住。

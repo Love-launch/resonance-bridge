@@ -1,0 +1,452 @@
+/**
+ * 服务端核心：与传输无关。
+ *
+ * 职责：房间注册、会话凭证、把协议动作映射成引擎动作、追加事件日志、
+ * **按角色**投影并广播。所有出站消息都经 `@rb/protocol` 的类型约束，
+ * 且只用投影里的字段 —— 对方的线索不会出现在任何一条下行的 JSON 里。
+ */
+
+import {
+  PROTOCOL_VERSION,
+  parseClientMessage,
+  type ErrorCode,
+  type RoleView,
+  type ServerEvent,
+} from "@rb/protocol";
+import {
+  appendStoredEvent,
+  createInitialState,
+  joinSeat,
+  projectRoleView,
+  reduce,
+  type EngineAction,
+  type EngineContent,
+  type EngineEvent,
+  type GameState,
+  type Role,
+  type StoredEvent,
+} from "@rb/engine";
+import { loadContent } from "@rb/content";
+import { roomCode, ulid } from "./ids.js";
+import { credentialsMatch, createCredential, hashCredential, newRoomId } from "./session.js";
+import { MemoryStore, type EventStore } from "./store.js";
+
+export interface Connection {
+  id: string;
+  send(event: ServerEvent): void;
+}
+
+interface Room {
+  code: string;
+  roomId: string;
+  content: EngineContent;
+  state: GameState;
+  log: StoredEvent[];
+  seq: number;
+  connections: Partial<Record<Role, Connection>>;
+  credentialHashes: Partial<Record<Role, string>>;
+  replies: Map<string, ServerEvent[]>;
+}
+
+export interface GameServerOptions {
+  store?: EventStore;
+  now?: () => number;
+  contentProvider?: (id: string) => EngineContent;
+}
+
+function defaultContentProvider(id: string): EngineContent {
+  const loaded = loadContent(id);
+  if (!loaded.ok) throw new Error(loaded.errors.join("; "));
+  return loaded.value.content as unknown as EngineContent;
+}
+
+export class GameServer {
+  private readonly rooms = new Map<string, Room>();
+  private readonly byCode = new Map<string, Room>();
+  private readonly bindings = new Map<string, { roomId: string; role: Role }>();
+  private readonly credentialIndex = new Map<string, { roomId: string; role: Role }>();
+  private readonly store: EventStore;
+  private readonly now: () => number;
+  private readonly contentProvider: (id: string) => EngineContent;
+
+  constructor(options: GameServerOptions = {}) {
+    this.store = options.store ?? new MemoryStore();
+    this.now = options.now ?? (() => Date.now());
+    this.contentProvider = options.contentProvider ?? defaultContentProvider;
+  }
+
+  /** 房间数，仅用于健康检查与测试。 */
+  get roomCount(): number {
+    return this.rooms.size;
+  }
+
+  handle(connection: Connection, raw: unknown): void {
+    const parsed = parseClientMessage(raw);
+    if (!parsed.ok) {
+      this.sendError(connection, parsed.code, parsed.message);
+      return;
+    }
+
+    const message = parsed.value;
+    switch (message.type) {
+      case "room.create":
+        this.createRoom(connection, message.payload.contentId, message.payload.actionId);
+        return;
+      case "room.join":
+        this.joinRoom(connection, message.payload.code, message.payload.actionId);
+        return;
+      case "session.resume":
+        this.resume(connection, message.payload.credential);
+        return;
+      default:
+        this.applyRoomAction(connection, message.type, message.payload, message.roomId);
+    }
+  }
+
+  disconnect(connection: Connection): void {
+    const binding = this.bindings.get(connection.id);
+    if (!binding) return;
+    const room = this.rooms.get(binding.roomId);
+    this.bindings.delete(connection.id);
+    if (!room) return;
+
+    if (room.connections[binding.role]?.id === connection.id) {
+      delete room.connections[binding.role];
+    }
+    this.broadcastSeats(room);
+    this.pushViews(room);
+  }
+
+  close(): void {
+    this.store.close();
+    this.rooms.clear();
+    this.byCode.clear();
+    this.bindings.clear();
+    this.credentialIndex.clear();
+  }
+
+  /* ------------------------------------------------------------------ */
+
+  private createRoom(connection: Connection, contentId: string, actionId: string): void {
+    let content: EngineContent;
+    try {
+      content = this.contentProvider(contentId);
+    } catch {
+      this.sendError(connection, "E_CONTENT_UNAVAILABLE", `内容不可用：${contentId}`, actionId);
+      return;
+    }
+
+    const roomId = newRoomId();
+    const code = this.uniqueCode();
+    let state = createInitialState(roomId, content);
+    state = joinSeat(state, "a", this.now());
+    const credential = createCredential();
+
+    const room: Room = {
+      code,
+      roomId,
+      content,
+      state,
+      log: [],
+      seq: 0,
+      connections: {},
+      credentialHashes: { a: hashCredential(credential) },
+      replies: new Map(),
+    };
+
+    this.rooms.set(roomId, room);
+    this.byCode.set(code, room);
+    this.credentialIndex.set(hashCredential(credential), { roomId, role: "a" });
+    this.bind(connection, room, "a");
+
+    this.appendServerEvent(room, "room.created", { code, roomId });
+    connection.send(this.event(room, "room.created", { code, roomId, credential }, room.seq));
+    this.pushView(connection, room, "a", "view.sync");
+  }
+
+  private joinRoom(connection: Connection, code: string, actionId: string): void {
+    const room = this.byCode.get(code);
+    if (!room) {
+      this.sendError(connection, "E_NOT_FOUND", "房间不存在或已关闭", actionId);
+      return;
+    }
+
+    const taken: Role[] = [];
+    if (room.credentialHashes.a) taken.push("a");
+    if (room.credentialHashes.b) taken.push("b");
+    const free: Role | undefined = (["a", "b"] as const).find((role) => !taken.includes(role));
+    if (!free) {
+      this.sendError(connection, "E_ROOM_FULL", "房间已满", actionId);
+      return;
+    }
+
+    const credential = createCredential();
+    room.credentialHashes[free] = hashCredential(credential);
+    room.state = joinSeat(room.state, free, this.now());
+    this.credentialIndex.set(hashCredential(credential), { roomId: room.roomId, role: free });
+    this.bind(connection, room, free);
+
+    this.appendServerEvent(room, "room.joined", { role: free, seatCount: taken.length + 1 });
+    connection.send(
+      this.event(room, "room.joined", { role: free, seatCount: taken.length + 1, credential }, room.seq),
+    );
+    this.broadcastSeats(room);
+    this.pushViews(room);
+  }
+
+  private resume(connection: Connection, credential: string): void {
+    const entry = [...this.credentialIndex.entries()].find(([hash]) => credentialsMatch(credential, hash));
+    if (!entry) {
+      this.sendError(connection, "E_UNAUTHENTICATED", "会话凭证无效", undefined);
+      return;
+    }
+    const target = entry[1];
+    const room = this.rooms.get(target.roomId);
+    if (!room) {
+      this.sendError(connection, "E_NOT_FOUND", "房间已关闭", undefined);
+      return;
+    }
+    this.bind(connection, room, target.role);
+    this.broadcastSeats(room);
+    this.pushView(connection, room, target.role, "view.sync");
+    this.pushViews(room, target.role);
+  }
+
+  private applyRoomAction(
+    connection: Connection,
+    type: "room.ready" | "room.start" | "room.leave" | "comm.speak" | "bridge.assign" | "bridge.submit" | "debrief.ack",
+    payload: Record<string, unknown>,
+    roomIdHint: string | undefined,
+  ): void {
+    const binding = this.bindings.get(connection.id);
+    if (!binding) {
+      this.sendError(connection, "E_UNAUTHENTICATED", "尚未加入房间", undefined);
+      return;
+    }
+    const room = this.rooms.get(binding.roomId);
+    if (!room) {
+      this.sendError(connection, "E_NOT_FOUND", "房间已关闭", undefined);
+      return;
+    }
+    if (roomIdHint && roomIdHint !== room.roomId) {
+      this.sendError(connection, "E_FORBIDDEN", "房间与凭证不一致", undefined);
+      return;
+    }
+
+    const actionId = typeof payload.actionId === "string" ? payload.actionId : undefined;
+    if (actionId) {
+      const cached = room.replies.get(actionId);
+      if (cached) {
+        for (const event of cached) connection.send(event);
+        this.pushView(connection, room, binding.role, "view.sync");
+        return;
+      }
+    }
+
+    const action = this.toEngineAction(type, binding.role, payload);
+    if (!action) {
+      this.sendError(connection, "E_SCHEMA", `动作缺少必要字段：${type}`, actionId);
+      return;
+    }
+
+    const result = reduce(room.state, action, { now: this.now(), content: room.content });
+    if (!result.ok) {
+      this.sendError(connection, result.code, result.message, actionId);
+      return;
+    }
+
+    const stored = this.persist(room, result.events, action);
+    room.state = result.state;
+
+    const outgoing: ServerEvent[] = [];
+    for (let index = 0; index < result.events.length; index += 1) {
+      const engineEvent = result.events[index];
+      const storedEvent = stored[index];
+      if (!engineEvent || !storedEvent) continue;
+      for (const role of ["a", "b"] as const) {
+        const target = room.connections[role];
+        if (!target) continue;
+        const adapted = this.adapt(room, engineEvent, role, binding.role);
+        const event = this.event(room, engineEvent.type, adapted, storedEvent.seq);
+        target.send(event);
+        outgoing.push(event);
+      }
+    }
+
+    if (actionId) room.replies.set(actionId, outgoing);
+
+    if (type === "room.leave") {
+      delete room.connections[binding.role];
+      this.bindings.delete(connection.id);
+    }
+
+    this.pushViews(room);
+  }
+
+  private toEngineAction(
+    type: "room.ready" | "room.start" | "room.leave" | "comm.speak" | "bridge.assign" | "bridge.submit" | "debrief.ack",
+    actor: Role,
+    payload: Record<string, unknown>,
+  ): EngineAction | null {
+    switch (type) {
+      case "room.ready":
+        return typeof payload.ready === "boolean" ? { type: "room.ready", actor, ready: payload.ready } : null;
+      case "room.start":
+        return { type: "room.start", actor };
+      case "room.leave":
+        return { type: "room.leave", actor };
+      case "debrief.ack":
+        return { type: "debrief.ack", actor };
+      case "comm.speak": {
+        const mode = payload.mode === "card" ? "card" : payload.mode === "text" ? "text" : null;
+        if (!mode) return null;
+        return {
+          type: "comm.speak",
+          actor,
+          mode,
+          ...(typeof payload.cardId === "string" ? { cardId: payload.cardId } : {}),
+          ...(typeof payload.text === "string" ? { text: payload.text } : {}),
+        };
+      }
+      case "bridge.assign":
+        return typeof payload.segment === "number" && typeof payload.choice === "string"
+          ? { type: "bridge.assign", actor, segment: payload.segment, choice: payload.choice }
+          : null;
+      case "bridge.submit":
+        return Array.isArray(payload.segments)
+          ? { type: "bridge.submit", actor, segments: payload.segments as Array<{ index: number; choice: string }> }
+          : null;
+      default:
+        return null;
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+
+  private bind(connection: Connection, room: Room, role: Role): void {
+    const previous = this.bindings.get(connection.id);
+    if (previous) {
+      const oldRoom = this.rooms.get(previous.roomId);
+      if (oldRoom && oldRoom.connections[previous.role]?.id === connection.id) {
+        delete oldRoom.connections[previous.role];
+        this.broadcastSeats(oldRoom);
+        this.pushViews(oldRoom);
+      }
+    }
+    this.bindings.set(connection.id, { roomId: room.roomId, role });
+    room.connections[role] = connection;
+  }
+
+  private uniqueCode(): string {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      const candidate = roomCode();
+      if (!this.byCode.has(candidate)) return candidate;
+    }
+    throw new Error("无法生成唯一房间码");
+  }
+
+  private persist(room: Room, events: EngineEvent[], action: EngineAction | null): StoredEvent[] {
+    const stored: StoredEvent[] = [];
+    for (const event of events) {
+      const record = appendStoredEvent(room.log, event, action, this.now());
+      room.log = [...room.log, record];
+      room.seq = record.seq;
+      stored.push(record);
+    }
+    if (stored.length > 0) this.store.append(room.roomId, stored);
+    return stored;
+  }
+
+  private appendServerEvent(room: Room, type: ServerEvent["type"], payload: Record<string, unknown>): StoredEvent {
+    const record = appendStoredEvent(room.log, { type, payload }, null, this.now());
+    room.log = [...room.log, record];
+    room.seq = record.seq;
+    this.store.append(room.roomId, [record]);
+    return record;
+  }
+
+  private adapt(room: Room, event: EngineEvent, receiver: Role, actor: Role): Record<string, unknown> {
+    if (event.type === "comm.spoken") {
+      return { ...event.payload, from: receiver === actor ? "self" : "peer" };
+    }
+    if (event.type === "room.seatChanged") {
+      const seats = (event.payload.seats as Array<{ role: Role; ready: boolean }>) ?? [];
+      return {
+        seats: seats.map((seat) => ({ ...seat, online: this.isOnline(room, seat.role) })),
+      };
+    }
+    return event.payload;
+  }
+
+  private broadcastSeats(room: Room): void {
+    if (room.seq === 0) return;
+    const record = this.appendServerEvent(room, "room.seatChanged", {
+      seats: (["a", "b"] as const).map((role) => ({
+        role,
+        ready: room.state.seats[role]?.ready ?? false,
+        online: Boolean(room.connections[role]),
+      })),
+    });
+    for (const role of ["a", "b"] as const) {
+      const target = room.connections[role];
+      if (!target) continue;
+      target.send(
+        this.event(
+          room,
+          "room.seatChanged",
+          {
+            seats: (["a", "b"] as const).map((seatRole) => ({
+              role: seatRole,
+              ready: room.state.seats[seatRole]?.ready ?? false,
+              online: Boolean(room.connections[seatRole]),
+            })),
+          },
+          record.seq,
+        ),
+      );
+    }
+  }
+
+  private pushViews(room: Room, exclude?: Role): void {
+    for (const role of ["a", "b"] as const) {
+      if (exclude === role) continue;
+      const target = room.connections[role];
+      if (!target) continue;
+      this.pushView(target, room, role, "view.patch");
+    }
+  }
+
+  private pushView(connection: Connection, room: Room, role: Role, type: "view.sync" | "view.patch"): void {
+    const view: RoleView = projectRoleView(room.state, role, room.content, {
+      seq: Math.max(1, room.seq),
+      presence: { a: Boolean(room.connections.a), b: Boolean(room.connections.b) },
+    });
+    connection.send(this.event(room, type, { view }, view.seq));
+  }
+
+  private event(room: Room, type: string, payload: Record<string, unknown>, seq: number): ServerEvent {
+    return {
+      v: PROTOCOL_VERSION,
+      id: ulid(this.now()),
+      ts: this.now(),
+      roomId: room.roomId,
+      seq,
+      type,
+      payload,
+    } as ServerEvent;
+  }
+
+  private sendError(connection: Connection, code: ErrorCode, message: string, actionId?: string): void {
+    connection.send({
+      v: PROTOCOL_VERSION,
+      id: ulid(this.now()),
+      ts: this.now(),
+      type: "error",
+      payload: { code, message: message.slice(0, 200), ...(actionId ? { actionId } : {}) },
+    } as ServerEvent);
+  }
+
+  private isOnline(room: Room, role: Role): boolean {
+    return Boolean(room.connections[role]);
+  }
+}
