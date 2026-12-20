@@ -35,4 +35,36 @@ describe("双哈希", () => {
     expect(stripped).toEqual({ role: "a" });
     expect(view.viewHash).toBe("x");
   });
+
+  /**
+   * 黄金向量（W5-8）：一份完整投影的哈希必须永远等于这个值。
+   *
+   * 客户端靠它判断投影有没有被中间层改过；CFJ 规则、字段顺序、编码方式
+   * 任何一处漂移都会让这个值变，测试立刻红——这是跨版本互通的地基。
+   */
+  it("黄金向量：完整投影的 viewHash 固定", () => {
+    const view = {
+      role: "a",
+      scene: { id: "bridge-01", title: "涨水的河" },
+      phase: "playing",
+      freeTextEnabled: false,
+      turn: 1,
+      turnsLeft: 9,
+      myClues: [{ id: "clue-a-1", text: "第一段只有石料能承重", requiresEvidence: false }],
+      publicSegments: Array.from({ length: 6 }, (_, index) => ({
+        index: index + 1,
+        choice: null,
+        status: "pending",
+        choices: ["stone", "sand"],
+      })),
+      peerStatus: { online: true, ready: true, ai: false },
+      actions: ["comm.speak", "bridge.assign"],
+      statementCards: [{ id: "card-ask-open", kind: "question", text: "你那边看到什么？" }],
+      labels: { aiSimulated: "AI 模拟，非真人", simulatedNotice: "本场景为模拟推演，不是心理咨询。" },
+      seq: 3,
+    };
+    expect(computeViewHash(view)).toBe(
+      "71d58c1dadc4043f161f1a950ebbfa51b48765ee5ca81dd131cc9c5d6cc88906",
+    );
+  });
 });
