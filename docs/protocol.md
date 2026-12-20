@@ -1,0 +1,192 @@
+# 协议 v0.1（P0-1）
+
+> 状态：基线 · 适用版本：信封 `v = "0.1"` · 唯一契约来源
+> 实现必须以此文为准；本文与实现不一致时以本文为准，并按 ADR 流程修正。
+> 文档中的所有 token 均为**格式示例**，不是真实值。
+
+本文给出四张表：**信封**、**客户端动作**、**服务端事件**、**错误码**，外加投影结构与双哈希定义。
+
+---
+
+## 1. 信封
+
+所有消息共用同一信封。传输为 WebSocket 上的 JSON 文本帧，一帧一条消息。
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `v` | string | 是 | 协议版本，当前固定 `"0.1"` |
+| `type` | string | 是 | 消息类型，见 §2 / §3 |
+| `id` | string | 是 | 消息 ULID（26 字符，字典序即时间序） |
+| `ts` | number | 是 | 发送方毫秒时间戳；服务端消息用服务端时钟 |
+| `roomId` | string | 视类型 | 房间标识；`room.create` 之外的动作必填 |
+| `seq` | number | 视类型 | 服务端事件序号，从 1 单调递增；客户端动作可不填 |
+| `payload` | object | 是 | 各类型自定义，按 schema 校验（`strict`，未知字段拒绝） |
+
+约束：
+
+- 未知 `type` → `E_UNSUPPORTED_TYPE`，不得静默忽略。
+- `payload` 出现未知字段 → `E_SCHEMA`，不做“宽容解析”。
+- 服务端消息的 `ts` 一律取服务端时钟，客户端不得覆盖。
+
+---
+
+## 2. 客户端 → 服务端（动作）
+
+| `type` | 用途 | `payload` 要点 | 幂等键 | 允许阶段 |
+| --- | --- | --- | --- | --- |
+| `room.create` | 创建房间 | `contentId`、`displayName` | `actionId` | 任意 |
+| `room.join` | 加入房间 | `code`（6 位）、`displayName` | `actionId` | `created/ready` |
+| `room.leave` | 离开座位 | — | `actionId` | `created/ready/playing` |
+| `room.ready` | 座位就绪 | `ready: boolean` | `actionId` | `created/ready` |
+| `room.start` | 开始一局 | — | `actionId` | `ready`（需两座就绪） |
+| `session.resume` | 断线重连 | `credential`（`rb_sess_` 前缀）、`lastSeq` | — | `playing` |
+| `comm.speak` | 受限发言 | `mode`（`"card"` \| `"text"`）、`cardId?`、`text?`（≤ 40 字） | `actionId` | `playing` |
+| `bridge.assign` | 指定某段走法 | `segment`（1..6）、`choice` | `actionId` | `playing` |
+| `bridge.submit` | 提交桥梁 | `segments[6]` | `actionId` | `playing` |
+| `debrief.ack` | 标记复盘已读 | — | `actionId` | `settled` |
+
+通用规则：
+
+- **幂等**：同一 `actionId` 只应用一次，重复提交返回同一结果事件，不重复写日志。
+- **权限**：动作必须来自该房间对应座位的凭证持有者，否则 `E_FORBIDDEN`。
+- **阶段**：不在允许阶段 → `E_PHASE`。
+- **限长**：自由文本 ≤ 40 字（按 Unicode 码点计），超出 → `E_TEXT_TOO_LONG`。
+
+---
+
+## 3. 服务端 → 客户端（事件）
+
+| `type` | 用途 | `payload` 要点 | 触发 |
+| --- | --- | --- | --- |
+| `room.created` | 房间已建 | `code`、`roomId`、`credential` | `room.create` |
+| `room.joined` | 已入座 | `role`、`seatCount`、`credential` | `room.join` |
+| `room.seatChanged` | 座位变化 | `seats[{role, ready}]` | `room.*` |
+| `room.started` | 开局 | `contentVersion`、`dealPreview`（仅公开信息） | `room.start` |
+| `comm.spoken` | 发言已生效 | `from`（`"self"` \| `"peer"`）、`mode`、`cardId?`、`text?`、`turn` | `comm.speak` |
+| `bridge.assigned` | 段落已定 | `segment`、`status`（`"pending"` \| `"confirmed"`） | `bridge.assign` |
+| `bridge.settled` | 桥梁已结算 | `outcome`（`"built"` \| `"failed"`）、`reasonCode` | `bridge.submit` / 回合耗尽 |
+| `debrief.ready` | 复盘可用 | `debrief`（沟通方式维度的观察，不含评价人） | 结算后 |
+| `view.sync` | 投影全量 | `view: RoleView`、`seq`、`viewHash` | 首连 / 重连 |
+| `view.patch` | 投影增量 | `view`（部分字段）、`seq`、`viewHash` | 每次状态变更 |
+| `error` | 出错 | `code`、`message`、`actionId?` | 任意 |
+
+规则：
+
+- **只下发投影**：事件中的任何字段都不得包含对方私有线索或隐藏判定字段。
+- **顺序**：同一房间内 `seq` 严格单调；客户端发现跳号按 §6 请求补发。
+- **不重放对方动作**：重连只补投影，不补对方原始动作流。
+
+---
+
+## 4. 错误码
+
+| 码 | HTTP 类比 | 含义 | 客户端建议处理 |
+| --- | --- | --- | --- |
+| `E_SCHEMA` | 400 | 信封或 payload 不符合 schema | 修实现，不重试 |
+| `E_UNSUPPORTED_TYPE` | 400 | 未知 `type` | 提示版本不匹配 |
+| `E_VERSION` | 400 | 协议版本不兼容 | 提示刷新客户端 |
+| `E_UNAUTHENTICATED` | 401 | 无凭证或凭证无效 | 重新加入房间 |
+| `E_FORBIDDEN` | 403 | 凭证与该座位不匹配 | 停止重试，提示换座 |
+| `E_NOT_FOUND` | 404 | 房间不存在或已关闭 | 回到入口 |
+| `E_ROOM_FULL` | 409 | 两座已满 | 提示无法加入 |
+| `E_PHASE` | 409 | 当前阶段不允许该动作 | 按最新投影修正 UI |
+| `E_CONFLICT` | 409 | 同一段落被并发指定 | 以服务端投影为准 |
+| `E_TEXT_TOO_LONG` | 422 | 自由文本超长 | 截断后重提 |
+| `E_CONTENT_UNAVAILABLE` | 422 | 指定内容不存在或校验失败 | 换内容或联系维护者 |
+| `E_RATE_LIMITED` | 429 | 发言频率超限 | 退避后重试 |
+| `E_TIMEOUT` | 408 | 回合或房间超时 | 提示已结束 |
+| `E_INTERNAL` | 500 | 服务端内部错误 | 重试一次，仍失败则报告 |
+
+错误码是**稳定契约**：新增码只能追加，不复用旧码含义。
+
+---
+
+## 5. 投影 RoleView
+
+`RoleView` 是服务端对“该角色此刻可见信息”的完整描述。schema 使用 `strict`，未列字段一律拒绝。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `role` | `"a"` \| `"b"` | 本方角色 |
+| `phase` | string | 见架构 §3.2 |
+| `turn` | number | 当前回合 |
+| `turnsLeft` | number | 剩余回合 |
+| `myClues` | array | **仅本方**线索 |
+| `publicSegments` | array | 双方已确认的段落（公开信息） |
+| `peerStatus` | object | 对方是否在线、是否就绪；**不含**对方线索 |
+| `actions` | array | 当前可执行动作白名单 |
+| `statementCards` | array | 可用语句卡 |
+| `labels` | object | 固定文案标签，含 `aiSimulated: "AI 模拟，非真人"` |
+| `seq` | number | 对应事件序号 |
+| `viewHash` | string | 该投影规范化 JSON 的 SHA-256 |
+
+`labels.aiSimulated` 存在即代表界面必须展示该标识；客户端**不得**提供隐藏开关。
+
+---
+
+## 6. 重连与补发
+
+1. 客户端发 `session.resume`，带 `credential` 与 `lastSeq`。
+2. 服务端校验凭证 → 定位座位 → 返回 `view.sync`（全量投影，含 `seq` 与 `viewHash`）。
+3. 若客户端本地 `lastSeq` 与 `view.sync.seq` 不一致，直接以服务端投影覆盖本地，不做合并。
+4. 若服务端判定的座位与凭证不符 → `E_FORBIDDEN`，要求重新加入。
+
+不提供“从任意 `seq` 拉历史事件”的接口：客户端不需要对方动作历史，提供它只会扩大信息面。
+
+---
+
+## 7. 双哈希
+
+### 7.1 规范化 JSON（CFJ）
+
+- 对象键按 Unicode 码点升序排列；不保留无意义空白；换行无关。
+- 数字使用最短往返表示；字符串按 UTF-8 参与哈希。
+- 数组保序；`null` 保留；`undefined` 字段在序列化前删除。
+
+### 7.2 事件哈希 `eventHash`
+
+```
+eventHash = SHA256( CFJ(event 去掉 eventHash 字段) + prevHash )
+```
+
+- `prevHash` 为同房间上一条事件的 `eventHash`；首条事件的 `prevHash` 为 64 个 `0`。
+- 用途：链式完整性；缺事件、换顺序、改字段都会在链上暴露。
+
+### 7.3 投影哈希 `viewHash`
+
+```
+viewHash = SHA256( CFJ(RoleView 去掉 viewHash 字段) )
+```
+
+- 用途：客户端校验投影未被中间层改写；回放对拍时定位首个分歧。
+
+### 7.4 示例（格式示意，非真实值）
+
+```json
+{
+  "v": "0.1",
+  "type": "session.resume",
+  "id": "01JBRIDGEEXAMPLE000000000",
+  "ts": 1766000000000,
+  "roomId": "rb_room_example",
+  "payload": {
+    "credential": "rb_sess_xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "lastSeq": 12
+  }
+}
+```
+
+`rb_sess_` 之后的部分是占位串，实际值由服务端生成，长度 ≥ 32，且**不写入**任何日志或文档。
+
+---
+
+## 8. 版本与变更
+
+| 变更 | 是否需要升 `v` | 说明 |
+| --- | --- | --- |
+| 新增可选字段 | 否 | 但客户端必须能忽略未知字段（schema `strict` 仅用于 payload 校验侧） |
+| 新增 `type` | 否 | 旧客户端会收到 `E_UNSUPPORTED_TYPE` 而非崩溃 |
+| 字段语义变化 / 删除字段 | 是 | 必须升版本并在 CHANGELOG 说明 |
+| 错误码语义变化 | 是 | 错误码视为契约 |
+
+0.x 期不承诺跨版本兼容，但**同一版本内的行为必须稳定**：同输入同输出，便于回放对拍。
