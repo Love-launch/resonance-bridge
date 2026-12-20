@@ -117,6 +117,7 @@ export function App() {
               </p>
             )}
           </section>
+          <HelpPanel />
         </>
       )}
 
@@ -141,6 +142,32 @@ export function App() {
         <p className="muted">所有判定以服务端投影为准；界面只按投影里的动作白名单开放按钮。</p>
       </footer>
     </main>
+  );
+}
+
+function HelpPanel() {
+  return (
+    <section className="card" aria-labelledby="help-heading" data-testid="help-panel">
+      <h2 id="help-heading">帮助与说明</h2>
+      <ul className="help-list">
+        <li>
+          <strong>这是什么</strong>：一款沟通练习游戏，全部内容为 SIMULATED（模拟推演）。
+          它<strong>不是心理咨询</strong>，也不用于任何评估或诊断。
+        </li>
+        <li>
+          <strong>AI 陪练</strong>：点「和 AI 陪练开局」可与规则陪练对局，界面始终标注
+          「{LABEL_AI_SIMULATED}」，没有关闭入口；真人房里也不会偷偷把对手换成 AI。
+        </li>
+        <li>
+          <strong>隐私</strong>：无需注册、不收集账号信息；房间码只是定位房间，不是凭证。
+          房间空闲 30 分钟后回收，事件记录只用于复盘与排错。
+        </li>
+        <li>
+          <strong>如果你正处在困难中</strong>：本项目不是危机干预渠道。请优先联系当地紧急服务、
+          专业机构或你信任的人；练习本身不能替代任何形式的帮助。
+        </li>
+      </ul>
+    </section>
   );
 }
 
@@ -372,6 +399,7 @@ function Room({ view, state, room }: { view: RoleView; state: RoomState; room: U
       {view.phase === "settled" && (
         <section className="card">
           <h2>复盘</h2>
+          <p className="muted">复盘只描述刚才的沟通方式，不评价人，也不是任何评估结论。</p>
           {view.peerStatus.ai && (
             <p className="muted" data-testid="ai-settle-badge">
               本局对手为<strong>{view.labels.aiSimulated}</strong>：复盘只关于沟通方式，不评价你这个人。

@@ -32,6 +32,9 @@ test("开启自由文本后双方都能发；审核命中的内容不进入房�
 
     await playerA.getByTestId("ready").click();
     await playerB.getByTestId("ready").click();
+    // 等两边投影都到「双方已就绪」再开局：两条连接的就绪事件到达顺序不保证
+    await expect(playerA.getByTestId("phase")).toHaveText("双方已就绪");
+    await expect(playerB.getByTestId("phase")).toHaveText("双方已就绪");
     await playerA.getByTestId("start").click();
     await expect(playerA.getByTestId("phase")).toHaveText("进行中");
 
@@ -90,6 +93,8 @@ test("未开启自由文本的房间只开放语句卡", async ({ browser }) => 
 
     await playerA.getByTestId("ready").click();
     await playerB.getByTestId("ready").click();
+    await expect(playerA.getByTestId("phase")).toHaveText("双方已就绪");
+    await expect(playerB.getByTestId("phase")).toHaveText("双方已就绪");
     await playerA.getByTestId("start").click();
 
     await expect(playerA.getByTestId("phase")).toHaveText("进行中");

@@ -197,6 +197,16 @@ button.scene.selected {
   font-variant-numeric: tabular-nums;
 }
 
+.help-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
 .form {
   display: flex;
   flex-direction: column;
