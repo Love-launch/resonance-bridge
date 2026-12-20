@@ -113,13 +113,13 @@ describe("发言与回合", () => {
     expect((event?.payload as { text?: string }).text).toBeUndefined();
   });
 
-  it("超过 48 字的自由文本被拒（E_SCHEMA）", () => {
+  it("超过 48 字的自由文本被拒（E_TEXT_TOO_LONG）", () => {
     const { state, ctx } = setup(8, true);
     const started = reduce(readyBoth(state, ctx), { type: "room.start", actor: "a" }, ctx);
     if (!started.ok) throw new Error(started.message);
     const result = reduce(started.state, { type: "comm.speak", actor: "a", mode: "text", text: "字".repeat(49) }, ctx);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.code).toBe("E_SCHEMA");
+    if (!result.ok) expect(result.code).toBe("E_TEXT_TOO_LONG");
   });
 
   it("48 字刚好可以发出，且逐字计入回合", () => {

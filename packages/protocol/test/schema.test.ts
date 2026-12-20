@@ -36,6 +36,17 @@ describe("客户端动作", () => {
     if (!result.ok) expect(result.code).toBe("E_UNSUPPORTED_TYPE");
   });
 
+  it("协议版本不兼容返回 E_VERSION", () => {
+    const result = parseClientMessage({
+      ...envelope,
+      v: "9.9",
+      type: "room.create",
+      payload: { actionId: "act-0008-x", contentId: "bridge-01", displayName: "玩家A" },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe("E_VERSION");
+  });
+
   it("card 模式缺 cardId 被拒；text 超 48 字被拒", () => {
     const noCard = parseClientMessage({
       ...envelope,
@@ -50,6 +61,8 @@ describe("客户端动作", () => {
       payload: { actionId: "act-0003-x", mode: "text", text: "字".repeat(49) },
     });
     expect(tooLong.ok).toBe(false);
+    // 超长有专用错误码，不该被混成 E_SCHEMA
+    if (!tooLong.ok) expect(tooLong.code).toBe("E_TEXT_TOO_LONG");
 
     const ok = parseClientMessage({
       ...envelope,

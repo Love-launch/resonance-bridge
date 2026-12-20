@@ -103,7 +103,8 @@ describe("自由文本开关", () => {
     expect(a.events.filter((event) => event.type === "comm.spoken")).toHaveLength(2);
 
     server.handle(a, { ...envelope("comm.speak", { actionId: "act-text-3", mode: "text", text: "字".repeat(49) }), roomId });
-    expect(errorCodes(a.events)).toContain("E_SCHEMA");
+    // 超长归位到专用错误码，不再混进 E_SCHEMA
+    expect(errorCodes(a.events)).toContain("E_TEXT_TOO_LONG");
     expect(a.events.filter((event) => event.type === "comm.spoken")).toHaveLength(2);
   });
   it("卡模式夹带文本一律拒绝（E_SCHEMA），文本不会绕过审核进房间记录", () => {

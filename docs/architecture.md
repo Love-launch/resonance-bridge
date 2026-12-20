@@ -131,7 +131,7 @@ packages/testkit → packages/{protocol,engine}（仅测试用）
 | 项 | 规则 | 行为 |
 | --- | --- | --- |
 | 自由文本开关 | **房间级**，建房时确定（`room.create.freeText`），默认关闭 | 关闭时引擎拒绝文本发言（`E_TEXT_DISABLED`），界面只开放语句卡；开关状态通过投影 `freeTextEnabled` 如实下发 |
-| 长度上限 | 48 个 Unicode 码点 | 超出由协议 schema 直接拒（`E_SCHEMA`） |
+| 长度上限 | 48 个 Unicode 码点 | 超出由协议 schema 直接拒（`E_TEXT_TOO_LONG`），引擎侧二次校验同一码 |
 | 入站审核 | 事件生成**之前**、服务端统一执行，两个座位**对称** | 命中回 `E_TEXT_REJECTED` + 固定中性文案；不产生事件、不消耗回合、不写日志 |
 
 审核范围刻意收得很窄：站外联系方式（链接、邮箱、连续 7 位以上数字、社交账号关键词）、
@@ -355,6 +355,10 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 | 追踪 | 一次动作一条链路（收到 → 裁决 → 写事件 → 广播） | 采样可调，字段白名单固定 |
 
 错误上报只带错误码与堆栈，不带业务载荷。
+
+传输层兜底（W5-4）：`server.handle` / `disconnect` 的异常在 `apps/server/src/http.ts` 收口，
+记一条日志并只给当前连接回 `E_INTERNAL`，**不关闭连接、不影响其他房间**——
+单条畸形动作不该演变成整进程故障。回归用例在 `apps/server/test/transport.test.ts`。
 
 ---
 

@@ -24,12 +24,16 @@ const actionId = z.string().min(8).max(64);
 const segmentIndex = z.number().int().min(1).max(SEGMENT_COUNT);
 const choiceKey = z.string().regex(/^[a-z0-9-]{2,24}$/, "段落走法标识不合法");
 const contentId = z.string().regex(/^[a-z0-9][a-z0-9-]{2,63}$/, "内容标识不合法");
-const freeText = z
-  .string()
-  .min(1)
-  .refine((value) => Array.from(value).length <= MAX_FREE_TEXT_CODE_POINTS, {
-    message: `自由文本不得超过 ${MAX_FREE_TEXT_CODE_POINTS} 字`,
-  });
+const freeText = z.string().min(1).superRefine((value, ctx) => {
+  if (Array.from(value).length > MAX_FREE_TEXT_CODE_POINTS) {
+    // 带上稳定错误码：超长是玩家最常撞到的拒绝，不该混在 `E_SCHEMA` 里
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `自由文本不得超过 ${MAX_FREE_TEXT_CODE_POINTS} 字`,
+      params: { code: "E_TEXT_TOO_LONG" },
+    });
+  }
+});
 
 const envelope = {
   v: z.literal(PROTOCOL_VERSION),
@@ -357,12 +361,15 @@ export type SettledReason = Extract<ServerEvent, { type: "bridge.settled" }>["pa
 
 export type ParseResult<T> =
   | { ok: true; value: T }
-  | { ok: false; code: "E_SCHEMA" | "E_UNSUPPORTED_TYPE"; message: string };
+  | { ok: false; code: "E_SCHEMA" | "E_UNSUPPORTED_TYPE" | "E_VERSION" | "E_TEXT_TOO_LONG"; message: string };
 
 function toParseResult<T>(result: z.ZodSafeParseResult<T>): ParseResult<T> {
   if (result.success) return { ok: true, value: result.data };
   const first = result.error.issues[0];
   const message = first ? `${first.path.join(".") || "(root)"}: ${first.message}` : "未知 schema 错误";
+  // 个别 issue 自带稳定错误码（如超长）；其余一律按格式错误处理
+  const coded = (first as { params?: { code?: string } } | undefined)?.params?.code;
+  if (coded === "E_TEXT_TOO_LONG") return { ok: false, code: "E_TEXT_TOO_LONG", message };
   return { ok: false, code: "E_SCHEMA", message };
 }
 
@@ -371,6 +378,11 @@ export function parseClientMessage(raw: unknown): ParseResult<ClientAction> {
     const type = (raw as { type: unknown }).type;
     if (typeof type === "string" && !(ACTION_TYPES as readonly string[]).includes(type)) {
       return { ok: false, code: "E_UNSUPPORTED_TYPE", message: `未知消息类型：${type}` };
+    }
+    // 版本不兼容要单独报，否则会被 schema 的 literal 校验混成 `E_SCHEMA`
+    const version = (raw as { v?: unknown }).v;
+    if (version !== PROTOCOL_VERSION) {
+      return { ok: false, code: "E_VERSION", message: `协议版本不兼容：需要 ${PROTOCOL_VERSION}` };
     }
   }
   return toParseResult(actionMessageSchema.safeParse(raw));
