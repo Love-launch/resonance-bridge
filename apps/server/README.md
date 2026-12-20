@@ -28,12 +28,14 @@ W2-3 在 W1-4 的最小闭环上补了**加固**：
 
 | 能力 | 位置 |
 | --- | --- |
-| 与传输无关的核心 | `src/core.ts`：房间注册、凭证摘要、动作映射、事件追加、按角色投影广播 |
-| 传输层 | `src/http.ts`：`GET /healthz` + `WS /ws`；单帧体积上限 |
+| 与传输无关的核心 | `src/core.ts`：房间注册、凭证摘要、动作映射、事件追加、按角色投影广播、AI 陪练调度 |
+| 传输层 | `src/http.ts`：`GET /healthz`、`GET /content`（场景目录，仅公开元数据）+ `WS /ws`；单帧体积上限 |
+| 场景目录 | `src/catalog.ts`：从 `packages/content` 读公开元数据，线索与语句卡不出这个模块 |
+| 入站审核 | `src/moderation.ts`：自由文本在 `reduce` 之前审核，命中回 `E_TEXT_REJECTED` 中性文案 |
 | 凭证 | `src/session.ts`：`rb_sess_` + 32 字符，服务端只存 sha256 摘要 |
 | 事件日志 | `src/store.ts`：默认内存；`RB_DB=path` 用 `node:sqlite` 落盘（失败自动退回内存并警告） |
 | 限流 | `src/rate.ts`：滑动窗口，按「房间 + 座位」计数 |
-| 启动 | `src/index.ts`：`PORT` / `RB_DB` / `RB_ROOM_TTL_MS` / `RB_SWEEP_MS`，不读取任何模型密钥 |
+| 启动 | `src/index.ts`：`PORT` / `RB_DB` / `RB_ROOM_TTL_MS` / `RB_SWEEP_MS` / `AI_ENGINE`，不读取任何模型密钥 |
 
 | 加固项 | 默认值 | 行为 |
 | --- | --- | --- |
@@ -42,9 +44,13 @@ W2-3 在 W1-4 的最小闭环上补了**加固**：
 | 发言限流 | 6 次 / 10 秒 / 座位 | 同上，比动作更紧；按整局 e2e 实测校准（ADR 0004） |
 | 单帧体积 | 8 KiB（`MAX_MESSAGE_BYTES`） | 超过返回 `E_TOO_LARGE` 并以 1009 关闭；帧层 16 KiB 兜底 |
 
-已实现：创建/加入房间、6 位房间码、就绪与开局、发言、指定段落、提交桥梁、复盘已读、
+已实现：创建/加入房间、6 位房间码、就绪与开局、发言（语句卡 + 房间级自由文本）、指定段落、提交桥梁、复盘已读、
 断线重连（`session.resume`）、`actionId` 幂等、`seq` 单调、双人投影隔离、
-房间 TTL 回收、发言与动作限流、消息体积上限、`SqliteStore.count()`（按房间计数，落盘后可复核）。
+房间 TTL 回收、发言与动作限流、消息体积上限、`SqliteStore.count()`（按房间计数，落盘后可复核）、
+场景目录接口、自由文本入站审核、AI 陪练占座（`AI_ENGINE=rule`）。
+
+AI 陪练只吃投影：`withAi` 建房时 b 座由规则陪练占据，玩家每完成一次动作陪练最多出一手，
+与玩家共用同一个发言限流器与入站审核；`AI_ENGINE=hosted` 时 AI 房间返回 `E_AI_UNAVAILABLE`，真人房不受影响。
 
 尚未实现（后续工作包）：多实例共享存储与房间归属、观测指标导出。
 

@@ -57,6 +57,8 @@
 - **体积**：单帧 ≤ 8 KiB（`MAX_MESSAGE_BYTES`），超出 → `E_TOO_LARGE` 并关闭连接（1009）。
 - **频率**：服务端按「房间 + 座位」限流，超限 → `E_RATE_LIMITED`；同一 `actionId` 的幂等重放不计入额度。
   具体阈值是实现参数，见 [architecture.md](architecture.md) §3.4。
+- **陪练**：`room.create.withAi` 让 b 座由规则陪练占据——入座即就绪、不发票证，真人尝试加入返回 `E_ROOM_FULL`；
+  陪练在玩家每次动作之后最多出一手，与玩家共用同一套限流与入站审核。`AI_ENGINE=hosted` 时建房返回 `E_AI_UNAVAILABLE`。
 
 ---
 
@@ -232,3 +234,20 @@ viewHash = SHA256( CFJ(RoleView 去掉 viewHash 字段) )
 | 错误码语义变化 | 是 | 错误码视为契约 |
 
 0.x 期不承诺跨版本兼容，但**同一版本内的行为必须稳定**：同输入同输出，便于回放对拍。
+
+### 8.1 0.1 期内的追加（不升 `v`）
+
+按本文 §8 的分类，以下都是**新增可选字段 / 新增 `type` / 新增错误码**，属于同版本内的追加：
+
+| 追加项 | 引入 | 说明 |
+| --- | --- | --- |
+| `room.create.freeText` | W4-2 | 房间级自由文本开关，默认关闭 |
+| `room.create.withAi` | W4-3 | 与规则陪练开局 |
+| `RoleView.scene` | W4-1 | 当前场景的 `id` 与 `title`（公开元数据） |
+| `RoleView.freeTextEnabled` | W4-2 | 房间是否开启自由文本 |
+| `RoleView.peerStatus.ai` | W4-3 | 对方座位是否为 AI 陪练 |
+| `E_TEXT_DISABLED` / `E_TEXT_REJECTED` | W4-2 | 未开启自由文本 / 入站审核拦截（固定中性文案） |
+| `E_AI_UNAVAILABLE` | W4-3 | 陪练引擎未接入 |
+| `GET /content` | W4-1 | 场景目录（HTTP，只读公开元数据） |
+
+决策依据见 [decisions/0005](decisions/0005-hybrid-communication.md) 与 [decisions/0006](decisions/0006-ai-partner-entry.md)。

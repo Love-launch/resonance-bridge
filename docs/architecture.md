@@ -358,7 +358,7 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 | 契约 | Zod + 快照 | 动作/事件/投影的 schema 稳定性 |
 | 隔离 | `packages/testkit` | 投影白名单、泄漏扫描、负例必红 |
 | 集成 | 内存传输 | 房间生命周期、断线重连、幂等补发 |
-| 端到端 | Playwright（阶段四已接入 CI 的 `e2e` job） | 双浏览器各连一条连接完成一局 |
+| 端到端 | Playwright（阶段四已接入 CI 的 `e2e` job） | 双浏览器一局、场景选择、自由文本与审核、AI 陪练整局、可访问性、标识与声明（`compliance.spec.ts`） |
 | 回放 | `pnpm sim` | 事件流重算与快照一致 |
 
 测试数据的硬规则：全部为构造值，不含真实对话；涉及玩家的名称一律使用 `玩家A`/`玩家B`。
@@ -427,8 +427,11 @@ PLAYWRIGHT_CHROMIUM_PATH=/opt/google/chrome/chrome PLAYWRIGHT_NO_SANDBOX=1 pnpm 
 | 编号 | 决策 | 文档 |
 | --- | --- | --- |
 | D5 | 沟通模式：双人联机 + 受限表达 | [decisions/0001-communication-mode.md](decisions/0001-communication-mode.md) |
+| D5=C | 混合沟通：房间级自由文本开关 + 事件前入站审核 | [decisions/0005-hybrid-communication.md](decisions/0005-hybrid-communication.md) |
 | D14 | 许可：MIT | [LICENSE](../LICENSE) |
 | — | CI 的 gitleaks 扫描范围 | [decisions/0002-gitleaks-scope.md](decisions/0002-gitleaks-scope.md) |
 | — | 玩法参数：回合上限 / 动作消耗 / 计分权重 | [decisions/0003-gameplay-params.md](decisions/0003-gameplay-params.md) |
 | — | 限流与 TTL 阈值的整局校准 | [decisions/0004-rate-limit-ttl-calibration.md](decisions/0004-rate-limit-ttl-calibration.md) |
+| — | AI 陪练入口与身份标识 | [decisions/0006-ai-partner-entry.md](decisions/0006-ai-partner-entry.md) |
+| — | 文案与标识自查清单（非 ADR，随界面更新复核） | [compliance-checklist.md](compliance-checklist.md) |
 | — | 新决策请复制 [decisions/0000-template.md](decisions/0000-template.md) | — |
