@@ -21,6 +21,7 @@ import {
   joinSeat,
   projectRoleView,
   reduce,
+  seatAi,
   type EngineAction,
   type EngineContent,
   type EngineEvent,
@@ -28,6 +29,7 @@ import {
   type Role,
   type StoredEvent,
 } from "@rb/engine";
+import { createCompanion, type AiCompanion } from "@rb/ai";
 import { loadContent } from "@rb/content";
 import { listContentSummaries } from "./catalog.js";
 import { moderateText } from "./moderation.js";
@@ -51,6 +53,8 @@ interface Room {
   connections: Partial<Record<Role, Connection>>;
   credentialHashes: Partial<Record<Role, string>>;
   replies: Map<string, ServerEvent[]>;
+  /** 由 AI 陪练占据的座位；`null` 表示两座都是真人。 */
+  aiRole: Role | null;
   /** 最后一次有消息往来的时间，用于 TTL 回收。 */
   lastActivityAt: number;
 }
@@ -68,6 +72,8 @@ export interface GameServerOptions {
   roomTtlMs?: number;
   actionRule?: RateLimitRule;
   speakRule?: RateLimitRule;
+  /** AI 陪练；默认规则引擎（零费用）。`hosted` 未接入时 AI 房间会被拒。 */
+  aiCompanion?: AiCompanion;
 }
 
 function defaultContentProvider(id: string): EngineContent {
@@ -88,6 +94,7 @@ export class GameServer {
   private readonly roomTtlMs: number;
   private readonly actionLimiter: RateLimiter;
   private readonly speakLimiter: RateLimiter;
+  private readonly aiCompanion: AiCompanion;
 
   constructor(options: GameServerOptions = {}) {
     this.store = options.store ?? new MemoryStore();
@@ -97,6 +104,7 @@ export class GameServer {
     this.roomTtlMs = options.roomTtlMs ?? DEFAULT_ROOM_TTL_MS;
     this.actionLimiter = new RateLimiter(options.actionRule ?? DEFAULT_ACTION_RULE);
     this.speakLimiter = new RateLimiter(options.speakRule ?? DEFAULT_SPEAK_RULE);
+    this.aiCompanion = options.aiCompanion ?? createCompanion("rule");
   }
 
   /** 房间数，仅用于健康检查与测试。 */
@@ -197,9 +205,16 @@ export class GameServer {
 
   private createRoom(
     connection: Connection,
-    payload: { contentId: string; actionId: string; freeText?: boolean },
+    payload: { contentId: string; actionId: string; freeText?: boolean; withAi?: boolean },
   ): void {
     const { contentId, actionId } = payload;
+    const withAi = payload.withAi === true;
+    // 陪练只有规则引擎可用；hosted 只是开关，未接入时诚实拒绝 AI 房间而不是静默降级
+    if (withAi && this.aiCompanion.engine !== "rule") {
+      this.sendError(connection, "E_AI_UNAVAILABLE", ERROR_MESSAGES.E_AI_UNAVAILABLE, actionId);
+      return;
+    }
+
     let content: EngineContent;
     try {
       content = this.contentProvider(contentId);
@@ -215,6 +230,8 @@ export class GameServer {
     const freeText = payload.freeText === true;
     let state = createInitialState(roomId, content, { freeText });
     state = joinSeat(state, "a", this.now());
+    // 与 AI 陪练开局：b 座立刻入座并置为已就绪，玩家只需要自己点准备
+    if (withAi) state = seatAi(state, "b", this.now());
     const credential = createCredential();
 
     const room: Room = {
@@ -227,6 +244,7 @@ export class GameServer {
       connections: {},
       credentialHashes: { a: hashCredential(credential) },
       replies: new Map(),
+      aiRole: withAi ? "b" : null,
       lastActivityAt: this.now(),
     };
 
@@ -250,6 +268,8 @@ export class GameServer {
     const taken: Role[] = [];
     if (room.credentialHashes.a) taken.push("a");
     if (room.credentialHashes.b) taken.push("b");
+    // AI 座位不发票证，但同样算“已占”：真人不能顶替陪练
+    if (room.aiRole) taken.push(room.aiRole);
     const free: Role | undefined = (["a", "b"] as const).find((role) => !taken.includes(role));
     if (!free) {
       this.sendError(connection, "E_ROOM_FULL", "房间已满", actionId);
@@ -356,26 +376,7 @@ export class GameServer {
       return;
     }
 
-    const stored = this.persist(room, result.events, action);
-    room.state = result.state;
-
-    // 只缓存**动作发起人视角**的这一份：同一事件对双方 payload 不同（`from` 被改写），
-    // 缓存两份会导致重放时把同一条事件重复投递给同一个人。
-    const outgoing: ServerEvent[] = [];
-    for (let index = 0; index < result.events.length; index += 1) {
-      const engineEvent = result.events[index];
-      const storedEvent = stored[index];
-      if (!engineEvent || !storedEvent) continue;
-      for (const role of ["a", "b"] as const) {
-        const target = room.connections[role];
-        if (!target) continue;
-        const adapted = this.adapt(room, engineEvent, role, binding.role);
-        const event = this.event(room, engineEvent.type, adapted, storedEvent.seq);
-        target.send(event);
-        if (role === binding.role) outgoing.push(event);
-      }
-    }
-
+    const outgoing = this.commit(room, action, result.state, result.events, binding.role);
     if (replyKey) room.replies.set(replyKey, outgoing);
 
     if (type === "room.leave") {
@@ -383,6 +384,87 @@ export class GameServer {
       this.bindings.delete(connection.id);
     }
 
+    this.pushViews(room);
+
+    // 玩家动完一手，轮到陪练：每次只出一次手，避免与玩家抢节奏
+    this.runCompanion(room);
+  }
+
+  /**
+   * 落盘 + 广播。返回**发起人视角**的事件列表（用于幂等重放缓存）。
+   *
+   * 同一事件对两个座位 payload 不同（`from` 被改写），所以只缓存一份；
+   * 缓存两份会导致重放时把同一条事件重复投递给同一个人。
+   */
+  private commit(
+    room: Room,
+    action: EngineAction,
+    nextState: GameState,
+    events: EngineEvent[],
+    actor: Role,
+  ): ServerEvent[] {
+    const stored = this.persist(room, events, action);
+    room.state = nextState;
+
+    const outgoing: ServerEvent[] = [];
+    for (let index = 0; index < events.length; index += 1) {
+      const engineEvent = events[index];
+      const storedEvent = stored[index];
+      if (!engineEvent || !storedEvent) continue;
+      for (const role of ["a", "b"] as const) {
+        const target = room.connections[role];
+        if (!target) continue;
+        const adapted = this.adapt(room, engineEvent, role, actor);
+        const event = this.event(room, engineEvent.type, adapted, storedEvent.seq);
+        target.send(event);
+        if (role === actor) outgoing.push(event);
+      }
+    }
+    return outgoing;
+  }
+
+  /**
+   * AI 陪练出招：**只吃投影**，与真人玩家完全同权。
+   *
+   * 触发点固定在「玩家完成一次动作之后」，每轮最多一次；
+   * 走与玩家相同的限流器与入站审核，产出的事件照常落盘、照常广播。
+   */
+  private runCompanion(room: Room): void {
+    const aiRole = room.aiRole;
+    if (!aiRole || room.state.phase !== "playing") return;
+
+    const view: RoleView = projectRoleView(room.state, aiRole, room.content, {
+      seq: Math.max(1, room.seq),
+      presence: { a: this.isOnline(room, "a"), b: this.isOnline(room, "b") },
+    });
+
+    let reply: ReturnType<AiCompanion["choose"]>;
+    try {
+      reply = this.aiCompanion.choose(view);
+    } catch {
+      // 陪练不可用不该影响真人这一局：静默跳过，房间照常继续
+      return;
+    }
+    if (!reply) return;
+
+    const move = reply.move;
+    if (move.mode === "text") {
+      if (!room.state.freeTextEnabled) return;
+      if (!moderateText(move.text).ok) return;
+    }
+
+    // 与真人共用同一个限流器：陪练也没有刷屏额度
+    if (!this.speakLimiter.take(`${room.roomId}:${aiRole}`, this.now())) return;
+
+    const action: EngineAction =
+      move.mode === "card"
+        ? { type: "comm.speak", actor: aiRole, mode: "card", cardId: move.cardId }
+        : { type: "comm.speak", actor: aiRole, mode: "text", text: move.text };
+
+    const result = reduce(room.state, action, { now: this.now(), content: room.content });
+    if (!result.ok) return;
+
+    this.commit(room, action, result.state, result.events, aiRole);
     this.pushViews(room);
   }
 
@@ -487,7 +569,7 @@ export class GameServer {
       seats: (["a", "b"] as const).map((role) => ({
         role,
         ready: room.state.seats[role]?.ready ?? false,
-        online: Boolean(room.connections[role]),
+        online: this.isOnline(room, role),
       })),
     });
     for (const role of ["a", "b"] as const) {
@@ -501,7 +583,7 @@ export class GameServer {
             seats: (["a", "b"] as const).map((seatRole) => ({
               role: seatRole,
               ready: room.state.seats[seatRole]?.ready ?? false,
-              online: Boolean(room.connections[seatRole]),
+              online: this.isOnline(room, seatRole),
             })),
           },
           record.seq,
@@ -522,7 +604,7 @@ export class GameServer {
   private pushView(connection: Connection, room: Room, role: Role, type: "view.sync" | "view.patch"): void {
     const view: RoleView = projectRoleView(room.state, role, room.content, {
       seq: Math.max(1, room.seq),
-      presence: { a: Boolean(room.connections.a), b: Boolean(room.connections.b) },
+      presence: { a: this.isOnline(room, "a"), b: this.isOnline(room, "b") },
     });
     connection.send(this.event(room, type, { view }, view.seq));
   }
@@ -549,7 +631,8 @@ export class GameServer {
     } as ServerEvent);
   }
 
+  /** AI 座位没有连接，但对玩家来说它一直在场：在线的判断要把陪练算进去。 */
   private isOnline(room: Room, role: Role): boolean {
-    return Boolean(room.connections[role]);
+    return room.aiRole === role || Boolean(room.connections[role]);
   }
 }

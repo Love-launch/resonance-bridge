@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeViewHash, omitKey, parseRoleView } from "@rb/protocol";
-import { createInitialState, joinSeat, reduce } from "../src/reduce.js";
+import { createInitialState, joinSeat, reduce, seatAi } from "../src/reduce.js";
 import { projectRoleView } from "../src/project.js";
 import type { GameState, ReduceCtx } from "../src/types.js";
 import { makeContent, makeCtx } from "./fixtures.js";
@@ -48,7 +48,7 @@ describe("投影", () => {
     expect(parsed.ok, parsed.ok ? "" : parsed.message).toBe(true);
     expect(view.viewHash).toBe(computeViewHash(omitKey(view, "viewHash")));
     expect(view.seq).toBe(7);
-    expect(view.peerStatus).toEqual({ online: false, ready: true });
+    expect(view.peerStatus).toEqual({ online: false, ready: true, ai: false });
     expect(view.labels.aiSimulated).toBe("AI 模拟，非真人");
     // 默认房间不开启自由文本：投影里必须如实反映，界面才能只开放语句卡
     expect(view.freeTextEnabled).toBe(false);
@@ -73,5 +73,20 @@ describe("投影", () => {
 
     const playing = projectRoleView(state, "a", ctx.content, { seq: 2, presence: { a: true, b: true } });
     expect(playing.actions).toContain("bridge.submit");
+  });
+
+  it("AI 座位入座即就绪，并在投影里带上 ai 标记", () => {
+    const content = makeContent();
+    let state = createInitialState("rb_room_demo01", content);
+    state = joinSeat(state, "a", 1);
+    state = seatAi(state, "b", 2);
+
+    expect(state.aiRole).toBe("b");
+    expect(state.seats.b?.ready).toBe(true);
+
+    const view = projectRoleView(state, "a", content, { seq: 1, presence: { a: true, b: true } });
+    expect(view.peerStatus).toEqual({ online: true, ready: true, ai: true });
+    expect(view.freeTextEnabled).toBe(false);
+    expect(parseRoleView(view).ok).toBe(true);
   });
 });

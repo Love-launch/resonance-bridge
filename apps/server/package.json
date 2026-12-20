@@ -13,6 +13,7 @@
     "dev": "tsc -p tsconfig.build.json && node dist/index.js"
   },
   "dependencies": {
+    "@rb/ai": "workspace:*",
     "@rb/content": "workspace:*",
     "@rb/engine": "workspace:*",
     "@rb/protocol": "workspace:*",

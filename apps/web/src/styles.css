@@ -70,6 +70,20 @@ h2 {
   white-space: nowrap;
 }
 
+.header-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+/* AI 身份标识：与普通标签区分开，且在任何一屏都固定出现 */
+.ai-tag {
+  margin-left: 6px;
+  color: var(--peer);
+  border-color: var(--peer);
+}
+
 .status-open {
   border-color: var(--accent);
   color: var(--accent);

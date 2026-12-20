@@ -6,8 +6,8 @@
  */
 
 export * from "./types.js";
-export { createInitialState, joinSeat, reduce, solutionOf } from "./reduce.js";
-export type { Solution } from "./reduce.js";
+export { createInitialState, joinSeat, seatAi, reduce, solutionOf } from "./reduce.js";
+export type { InitialStateOptions, Solution } from "./reduce.js";
 export { computeScore, spokenCounts } from "./score.js";
 export type { Score } from "./score.js";
 export { projectRoleView, peerOf } from "./project.js";

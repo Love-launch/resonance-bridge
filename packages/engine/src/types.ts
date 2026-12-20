@@ -83,6 +83,8 @@ export interface GameState {
   contentId: string;
   /** 房间级开关：开启后双方都能发 ≤48 字自由文本（D5=C 混合沟通）。 */
   freeTextEnabled: boolean;
+  /** 由 AI 陪练占据的座位；`null` 表示两座都是真人。投影据此标注「AI 模拟，非真人」。 */
+  aiRole: Role | null;
   phase: Phase;
   turn: number;
   turnsLeft: number;

@@ -73,6 +73,8 @@ export const publicSegmentSchema = z.strictObject({
 export const peerStatusSchema = z.strictObject({
   online: z.boolean(),
   ready: z.boolean(),
+  /** 该座位由 AI 陪练占据；界面必须据此常驻「AI 模拟，非真人」标识。 */
+  ai: z.boolean(),
 });
 
 export const roleViewLabelsSchema = z.strictObject({
@@ -154,6 +156,8 @@ export const actionMessageSchema = z.discriminatedUnion("type", [
       displayName,
       /** 房间级开关：开启后双方都能发 ≤48 字自由文本；默认关闭，只用语句卡。 */
       freeText: z.boolean().optional(),
+      /** 与规则陪练开局：对手座位由 AI 占据，且始终标注「AI 模拟，非真人」。 */
+      withAi: z.boolean().optional(),
     }),
   }),
   z.strictObject({
