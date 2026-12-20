@@ -15,6 +15,7 @@
     "test": "pnpm -r test",
     "test:engine": "pnpm --filter @rb/protocol build && pnpm --filter @rb/engine test",
     "test:isolation": "pnpm --filter @rb/testkit... build && pnpm --filter @rb/testkit test",
+    "test:ai": "pnpm --filter @rb/ai... build && pnpm --filter @rb/ai test",
     "schema:content": "pnpm --filter @rb/content validate",
     "dev:server": "pnpm --filter @rb/server dev",
     "dev:web": "pnpm --filter @rb/web dev"

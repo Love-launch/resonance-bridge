@@ -21,6 +21,27 @@
 - 不下发密钥到客户端；模型凭证只在服务端环境变量中
 - 不收集超出玩法需要的对话内容
 
+## 用法
+
+```ts
+import { createCompanion, resolveEngine } from "@rb/ai";
+
+const engine = resolveEngine(process.env.AI_ENGINE); // 缺省 = "rule"
+const companion = createCompanion(engine);
+const reply = companion.choose(roleView); // RoleView → CompanionReply | null
+// reply.move = { mode: "card", cardId } | { mode: "text", text }
+// reply.label 永远是 "AI 模拟，非真人"
+```
+
 ## 状态
 
-首提**无 `package.json`**，仅占位。W2 起接入，先做“离线回放式陪练”（给定脚本发言），再接真实模型。
+W2-1 已实现：
+
+- `AiCompanion` 接口：输入只有 `RoleView`，输出是与 `comm.speak` 对齐的发言意图 + 固定标签。
+- `RuleCompanion`（默认，`AI_ENGINE=rule`）：确定性选卡 —— 先给「自己持有约束且该段未定」的约束卡，
+  其次就最先未定的段落提问，六段都定了则复述确认；不读时钟、不取随机、不做 IO。
+  已知局限：语句卡不进投影，所以在对方指定该段之前会重复同一句提示。
+- `HostedCompanion`（`AI_ENGINE=hosted`）：**只有适配层**，调用即抛出「尚未接入」，
+  本仓库不含模型客户端、不读取任何密钥、不发外部请求。
+
+接入付费能力前必须先取得用户对费用与密钥的明确确认（团队铁律）。
