@@ -5,7 +5,19 @@ import { PROTOCOL_VERSION } from "@rb/protocol";
 import { applyServerEvent, initialState, type RoomState } from "./roomState.js";
 import { actionId, ulid } from "./ulid.js";
 
-const DEFAULT_URL = "ws://localhost:8787/ws";
+/**
+ * 默认走**同源**的 `/ws`：
+ * - 本地 `pnpm dev:web` 时由 Vite 代理到 `ws://localhost:8787`（见 vite.config.ts）；
+ * - 经临时隧道暴露时自动变成 `wss://<隧道域名>/ws`，不用改代码；
+ * - 静态托管（没有代理）或要连别的后端时，用 `VITE_WS_URL` 显式覆盖。
+ */
+const DEFAULT_URL = sameOriginWsUrl("ws://localhost:8787/ws");
+
+function sameOriginWsUrl(fallback: string): string {
+  if (typeof window === "undefined" || !window.location) return fallback;
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${window.location.host}/ws`;
+}
 
 export function serverUrl(): string {
   const configured = (import.meta as { env?: Record<string, string> }).env?.VITE_WS_URL;

@@ -112,3 +112,75 @@
 | 房间码错误或房间已满时返回稳定错误码 | `apps/server/test/core.test.ts` |
 | 凭凭证重连并拿到全量投影；无效凭证返回 `E_UNAUTHENTICATED` | `apps/server/test/core.test.ts` |
 | 超过 TTL 后房间码与凭证都不再有效；有往来则续期 | `apps/server/test/hardening.test.ts` |
+
+---
+
+## 9. 本地启动与免费临时预览（只给步骤，不实际部署）
+
+这一节是**预案**：给两名玩家临时试玩的路径。零费用、不申请账号、不绑定域名、不买服务器。
+生产托管不在本版本范围内（见 §1、§5）。
+
+### 9.1 本地一键启动
+
+```bash
+./scripts/dev.sh
+```
+
+脚本做三件事，按顺序：
+
+1. 没有 `node_modules` 时先 `pnpm install --frozen-lockfile`（不改锁文件）；
+2. `pnpm build` 构建共享包（`protocol` / `engine` / `content` / `testkit`）；
+3. 起两个进程：权威服务端（`pnpm --filter @rb/server start`，默认 8787）与 Vite（`--port 5173 --strictPort`）。
+
+打开 `http://localhost:5173` 即可。`Ctrl-C` 会把两个进程组一起收掉，不留端口占用。
+
+可选环境变量：
+
+| 变量 | 作用 |
+| --- | --- |
+| `PORT` | 服务端端口（默认 8787） |
+| `RB_DB` | SQLite 文件路径；不设则纯内存，事件不落盘 |
+
+同一台机器上演示时，**用两个浏览器窗口**（或无痕窗口）各开一个玩家：
+用同一浏览器标签页轮流操作会共享凭证，等同于热座，**不属于产品路径**（架构 §1.1 C-1）。
+
+### 9.2 临时公网预览（cloudflared quick tunnel）
+
+前提：§9.1 已经起好。客户端默认连**同源** `/ws`（`apps/web/vite.config.ts` 的代理转发到 8787），
+所以**只需要暴露 5173 一个端口**，不用为 WebSocket 单开隧道；`https` 下自动升级为 `wss`。
+
+1. 安装 cloudflared（免费、**无需账号**）：
+   - macOS：`brew install cloudflared`
+   - Debian/Ubuntu：从 Cloudflare 官方发布页取 `.deb` 安装
+   - Windows：`winget install --id Cloudflare.cloudflared`
+2. 起隧道：
+
+   ```bash
+   cloudflared tunnel --url http://localhost:5173
+   ```
+
+   输出里会有一行 `https://<随机子域>.trycloudflare.com`，把它发给另一名玩家。
+3. 两人各自在自己的设备上打开该地址，用房间码邀请开局。
+4. 结束：先 `Ctrl-C` 停 cloudflared，再 `Ctrl-C` 停 `scripts/dev.sh`。
+
+限制与边界：
+
+| 项 | 现状 |
+| --- | --- |
+| 域名 | 每次启动都会变，不能复用；不能绑定自有域名 |
+| 可用性与带宽 | 由 Cloudflare 的免费策略决定，随时可能被限速或断开；超限就停，**不升级付费** |
+| 数据 | 仍然是模拟演练内容；不要输入真实姓名、真实对话或任何个人信息 |
+| 房间 | 单实例内存态；隧道断开不等于房间关闭，30 分钟无往来才回收（ADR 0004） |
+| 账号 | 全程不注册 Cloudflare 账号、不创建命名隧道、不配置 Access |
+
+### 9.3 静态托管的注意点
+
+如果改为把 `apps/web` 的构建产物放到静态托管（没有 Vite 代理），同源 `/ws` 不会存在，
+必须显式指定后端地址：
+
+```bash
+VITE_WS_URL=wss://<你的后端域名>/ws pnpm --filter @rb/web build
+```
+
+本版本**不做**这一步的部署（无云主机、无 Docker、不写 CI 部署流水线），只记录约束。
+
