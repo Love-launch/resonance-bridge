@@ -43,11 +43,13 @@ pnpm schema:content   # 场景内容校验（schema + 跨字段规则）
 pnpm protocol:contract # 协议契约测试
 pnpm test:server      # 服务端测试（含 TTL / 限流 / 落盘计数）
 pnpm test:web         # 客户端归约与哈希校验测试
+pnpm test:e2e         # 双浏览器端到端（需先 pnpm build）
 pnpm dev:server   # 权威服务端（PORT / RB_DB / RB_ROOM_TTL_MS 见 apps/server）
 pnpm dev:web      # 客户端（VITE_WS_URL 见 apps/web）
 ```
 
-双浏览器端到端：`pnpm --filter @rb/web test:e2e`（需要本机 Chrome；用法见 [apps/web/README.md](apps/web/README.md)）。
+双浏览器端到端已进 CI（`e2e` job：装 Chromium → 构建 → 起 server+Vite 两进程），PR 与 `main` 都跑；
+本机只有系统 Chrome 时的用法见 [apps/web/README.md](apps/web/README.md)。
 
 包结构：`packages/{protocol,engine,content,testkit}`、`apps/{server,web}`、`services/ai`。
 架构与协议基线见 [docs/architecture.md](docs/architecture.md) 与 [docs/protocol.md](docs/protocol.md)。

@@ -204,3 +204,39 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:web
+
+  # 阶段四：双浏览器端到端。单独成 job（耗时最长，失败只看这一条），
+  # 但仍是 main 的必过检查——PR 上跑、main 上也跑，不允许 skip。
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 由 Playwright 自己装浏览器与系统依赖：不依赖 runner 预装的 Chrome，
+      # 也不设 PLAYWRIGHT_CHROMIUM_PATH（本机才需要指向系统 chrome）。
+      # 必须走 --filter：playwright 是 @rb/web 的依赖，根 node_modules/.bin 里没有。
+      - name: 安装 Chromium 及系统依赖
+        run: pnpm --filter @rb/web exec playwright install --with-deps chromium
+      # webServer 里虽然会构建 server，但 vite 并存启动，protocol 的 dist 必须先就绪
+      - run: pnpm build
+      # CI 下 reuseExistingServer=false：端口被占即失败，而不是悄悄复用旧进程
+      - run: pnpm test:e2e
+      - name: 失败时保留 trace
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-trace
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
