@@ -60,14 +60,14 @@
 | --- | --- | --- | --- |
 | `room.created` | 房间已建 | `code`、`roomId`、`credential` | `room.create` |
 | `room.joined` | 已入座 | `role`、`seatCount`、`credential` | `room.join` |
-| `room.seatChanged` | 座位变化 | `seats[{role, ready}]` | `room.*` |
+| `room.seatChanged` | 座位变化 | `seats[{role, ready, online}]` | `room.*` |
 | `room.started` | 开局 | `contentVersion`、`dealPreview`（仅公开信息） | `room.start` |
 | `comm.spoken` | 发言已生效 | `from`（`"self"` \| `"peer"`）、`mode`、`cardId?`、`text?`、`turn` | `comm.speak` |
 | `bridge.assigned` | 段落已定 | `segment`、`status`（`"pending"` \| `"confirmed"`） | `bridge.assign` |
 | `bridge.settled` | 桥梁已结算 | `outcome`（`"built"` \| `"failed"`）、`reasonCode` | `bridge.submit` / 回合耗尽 |
 | `debrief.ready` | 复盘可用 | `debrief`（沟通方式维度的观察，不含评价人） | 结算后 |
-| `view.sync` | 投影全量 | `view: RoleView`、`seq`、`viewHash` | 首连 / 重连 |
-| `view.patch` | 投影增量 | `view`（部分字段）、`seq`、`viewHash` | 每次状态变更 |
+| `view.sync` | 投影全量 | `view: RoleView`（`seq` 与 `viewHash` 在投影内） | 首连 / 重连 |
+| `view.patch` | 投影更新 | `view: RoleView`（整份投影，客户端直接替换） | 每次状态变更 |
 | `error` | 出错 | `code`、`message`、`actionId?` | 任意 |
 
 规则：
@@ -75,6 +75,9 @@
 - **只下发投影**：事件中的任何字段都不得包含对方私有线索或隐藏判定字段。
 - **顺序**：同一房间内 `seq` 严格单调；客户端发现跳号按 §6 请求补发。
 - **不重放对方动作**：重连只补投影，不补对方原始动作流。
+- **整份投影**：`view.sync` 与 `view.patch` 都下发完整 `RoleView`，客户端一律整份替换。
+  投影体积在阶段一是可接受的；将来若需字段级增量，必须升协议版本（信封 `v`）并保留整份兜底。
+- **`seq` 与 `viewHash` 在投影内**：不再在事件 `payload` 顶层重复，避免两处不一致。
 
 ---
 
@@ -111,16 +114,19 @@
 | `phase` | string | 见架构 §3.2 |
 | `turn` | number | 当前回合 |
 | `turnsLeft` | number | 剩余回合 |
-| `myClues` | array | **仅本方**线索 |
-| `publicSegments` | array | 双方已确认的段落（公开信息） |
-| `peerStatus` | object | 对方是否在线、是否就绪；**不含**对方线索 |
+| `myClues` | array | **仅本方**线索，字段：`id`、`text`、`requiresEvidence`、可选 `constraint{segment, choice}` |
+| `publicSegments` | array | 六段公开进度：`index`、`choice`（未指定为 `null`）、`status`（`"pending"` \| `"confirmed"`） |
+| `peerStatus` | object | `online`、`ready`；**不含**对方线索 |
 | `actions` | array | 当前可执行动作白名单 |
-| `statementCards` | array | 可用语句卡 |
-| `labels` | object | 固定文案标签，含 `aiSimulated: "AI 模拟，非真人"` |
+| `statementCards` | array | 可用语句卡：`id`、`kind`（`question` \| `constraint` \| `ack`）、`text`、可选 `segments` |
+| `labels` | object | 固定文案：`aiSimulated`（`"AI 模拟，非真人"`）与 `simulatedNotice` |
 | `seq` | number | 对应事件序号 |
 | `viewHash` | string | 该投影规范化 JSON 的 SHA-256 |
 
 `labels.aiSimulated` 存在即代表界面必须展示该标识；客户端**不得**提供隐藏开关。
+
+实现位置：`packages/protocol`（Zod schema + CFJ + 双哈希），本表与实现必须同步；
+`viewHash` 由服务端在产出投影时计算，客户端收到后重算校验。
 
 ---
 
@@ -166,7 +172,7 @@ viewHash = SHA256( CFJ(RoleView 去掉 viewHash 字段) )
 {
   "v": "0.1",
   "type": "session.resume",
-  "id": "01JBRIDGEEXAMPLE000000000",
+  "id": "01JBR1DGE00000000000000000",
   "ts": 1766000000000,
   "roomId": "rb_room_example",
   "payload": {

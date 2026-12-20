@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import {
+  LABEL_AI_SIMULATED,
+  PROTOCOL_VERSION,
+  parseClientMessage,
+  parseRoleView,
+  parseServerMessage,
+} from "../src/index.js";
+import { FAKE_CREDENTIAL, ULID, makeRoleView } from "./fixtures.js";
+
+const envelope = { v: PROTOCOL_VERSION, id: ULID, ts: 1766000000000 };
+
+describe("客户端动作", () => {
+  it("接受合法的 room.create", () => {
+    const result = parseClientMessage({
+      ...envelope,
+      type: "room.create",
+      payload: { actionId: "act-0001-x", contentId: "bridge-01", displayName: "玩家A" },
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it("拒绝 payload 中的未知字段", () => {
+    const result = parseClientMessage({
+      ...envelope,
+      type: "room.create",
+      payload: { actionId: "act-0001-x", contentId: "bridge-01", displayName: "玩家A", admin: true },
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it("未知 type 返回 E_UNSUPPORTED_TYPE 而不是 E_SCHEMA", () => {
+    const result = parseClientMessage({ ...envelope, type: "room.hack", payload: {} });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe("E_UNSUPPORTED_TYPE");
+  });
+
+  it("card 模式缺 cardId 被拒；text 超 40 字被拒", () => {
+    const noCard = parseClientMessage({
+      ...envelope,
+      type: "comm.speak",
+      payload: { actionId: "act-0002-x", mode: "card" },
+    });
+    expect(noCard.ok).toBe(false);
+
+    const tooLong = parseClientMessage({
+      ...envelope,
+      type: "comm.speak",
+      payload: { actionId: "act-0003-x", mode: "text", text: "字".repeat(41) },
+    });
+    expect(tooLong.ok).toBe(false);
+
+    const ok = parseClientMessage({
+      ...envelope,
+      type: "comm.speak",
+      payload: { actionId: "act-0004-x", mode: "text", text: "字".repeat(40) },
+    });
+    expect(ok.ok).toBe(true);
+  });
+
+  it("bridge.submit 的六个段落不得重复", () => {
+    const segments = Array.from({ length: 6 }, () => ({ index: 1, choice: "stone" }));
+    const result = parseClientMessage({
+      ...envelope,
+      type: "bridge.submit",
+      payload: { actionId: "act-0005-x", segments },
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it("会话凭证格式不合法时拒绝", () => {
+    const result = parseClientMessage({
+      ...envelope,
+      type: "session.resume",
+      payload: { credential: "rb_sess_short", lastSeq: 0 },
+    });
+    expect(result.ok).toBe(false);
+
+    const ok = parseClientMessage({
+      ...envelope,
+      type: "session.resume",
+      payload: { credential: FAKE_CREDENTIAL, lastSeq: 0 },
+    });
+    expect(ok.ok).toBe(true);
+  });
+});
+
+describe("投影 RoleView", () => {
+  it("接受合法投影", () => {
+    expect(parseRoleView(makeRoleView()).ok).toBe(true);
+  });
+
+  it("标签必须是全角逗号版本，半角版本被拒", () => {
+    const halfWidth = LABEL_AI_SIMULATED.replace("，", ",");
+    const view = makeRoleView({
+      labels: { aiSimulated: halfWidth as typeof LABEL_AI_SIMULATED, simulatedNotice: "模拟推演声明不少于八字" },
+    });
+    expect(parseRoleView(view).ok).toBe(false);
+  });
+
+  it("缺少 viewHash 或段落数不足时拒绝", () => {
+    const noHash = makeRoleView();
+    delete (noHash as Partial<typeof noHash>).viewHash;
+    expect(parseRoleView(noHash).ok).toBe(false);
+
+    const shortSegments = makeRoleView({ publicSegments: [] });
+    expect(parseRoleView(shortSegments).ok).toBe(false);
+  });
+});
+
+describe("服务端事件", () => {
+  it("接受 view.sync 与 bridge.settled", () => {
+    expect(
+      parseServerMessage({ ...envelope, type: "view.sync", payload: { view: makeRoleView() } }).ok,
+    ).toBe(true);
+    expect(
+      parseServerMessage({
+        ...envelope,
+        type: "bridge.settled",
+        payload: { outcome: "failed", reasonCode: "TURNS_EXHAUSTED" },
+      }).ok,
+    ).toBe(true);
+  });
+
+  it("未知错误码被拒", () => {
+    expect(
+      parseServerMessage({
+        ...envelope,
+        type: "error",
+        payload: { code: "E_NOT_REAL", message: "x" },
+      }).ok,
+    ).toBe(false);
+  });
+});
