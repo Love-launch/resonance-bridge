@@ -16,7 +16,6 @@
 
 - 房间与回合状态机（创建、加入、准备、沟通、结算）
 - 桥梁搭建的判定与错误类型（段落错位、约束未满足等）
-- 计分：**由事件日志重算**，不保存中间分数
 - 阶段性投影：只输出该角色可见的 `RoleView`
 
 ## 边界
@@ -32,7 +31,6 @@ createInitialState(roomId, content)        // 建局
 joinSeat(state, role, now)                  // 入座（now 由调用方传入）
 reduce(state, action, ctx)                  // ctx = { now, content }
 projectRoleView(state, role, content, { seq, presence })  // 产出 RoleView（含 viewHash）
-computeScore(state, content)                // 由状态重算分数
 appendStoredEvent(log, event, action, ts)   // 追加事件并算链式哈希
 replay(log, initialState, ctx)              // 重放 + 逐条校验哈希
 ```
@@ -43,19 +41,12 @@ replay(log, initialState, ctx)              // 重放 + 逐条校验哈希
   事件里**不带**对方动作原文以外的任何信息。
 - `room.seatChanged` 只带 `ready`；`online` 由服务端按连接状态补齐。
 
-## 计分
+## 计分（未上线）
 
-五个维度都在 0~100，`total` 取五者均值后四舍五入。全部由状态（即事件流）重算，不存中间分数。
-
-| 维度 | 计算 |
-| --- | --- |
-| `informationSharing` | 用「约束类」语句卡次数 ÷ 段落数 × 100 |
-| `questioning` | 用「提问类」语句卡次数 ÷ 段落数 × 100 |
-| `confirmation` | 用「复述类」语句卡次数 ÷ 段落数 × 100 |
-| `constraintClarity` | 提交后与正确解一致的段落数 ÷ 段落数 × 100 |
-| `pacing` | `100 - max(0, 发言次数 - 段落数) × 10`，下限 0 |
-
-刻意**不**把「是否获胜」放进分数：赢不赢取决于信息是否说清，而不是反过来。
+计分**不在产品里**：没有任何调用方，分数不进投影、不进事件、不进复盘。
+公式与备选方案保留在 [ADR 0003](../../docs/decisions/0003-gameplay-params.md)，
+为什么删除见 [ADR 0007](../../docs/decisions/0007-scoring-not-shipped.md)。
+`packages/engine` 只对外提供真正被使用的能力：建局/入座、`reduce`、投影、回放。
 
 ## 玩法参数（定案）
 
@@ -64,14 +55,13 @@ replay(log, initialState, ctx)              // 重放 + 逐条校验哈希
 | 回合上限 `turns` | 12（`DEFAULT_TURNS`，内容可覆盖） | 一局最多 12 次发言 |
 | 发言消耗 | `comm.speak` 让 `turnsLeft` 减 1 | 惩罚加在「表达」上 |
 | 指定 / 提交消耗 | 不消耗 | 不让玩家因为标记进度而输 |
-| 计分权重 | 五个维度等权，`total` 取均值 | 不暗示某一维度更重要 |
 
 回合耗尽即结算为 `failed` / `TURNS_EXHAUSTED`。定案理由与备选方案见
 [ADR 0003](../../docs/decisions/0003-gameplay-params.md)。
 
 ## 状态
 
-W1-2 已实现状态机、判定、投影、计分与回放，20+ 个单测覆盖：
+W1-2 已实现状态机、判定、投影与回放，20+ 个单测覆盖：
 
 - 生命周期（created → ready → playing → settled / closed）
 - 回合耗尽、错段、未填满三种失败原因
