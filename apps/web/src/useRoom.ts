@@ -47,6 +47,8 @@ export interface UseRoom {
 export function useRoom(url: string = serverUrl()): UseRoom {
   const [state, setState] = useState<RoomState>(initialState);
   const socketRef = useRef<WebSocket | null>(null);
+  // 连接尚在建立时先入队：点得快也不该把动作静默丢掉
+  const outboxRef = useRef<string[]>([]);
   // 动作回调要读最新 roomId，但不应因每次投影更新而重建
   const roomIdRef = useRef<string | null>(null);
 
@@ -62,9 +64,15 @@ export function useRoom(url: string = serverUrl()): UseRoom {
     socketRef.current = socket;
 
     socket.addEventListener("open", () => {
+      if (socketRef.current !== socket) return;
       setState((previous) => ({ ...previous, status: "open" }));
+      // 把建立连接期间攒下的动作按顺序发出去
+      const pending = outboxRef.current;
+      outboxRef.current = [];
+      for (const data of pending) socket.send(data);
     });
     socket.addEventListener("message", (event) => {
+      if (socketRef.current !== socket) return;
       try {
         const parsed: unknown = JSON.parse(String(event.data));
         setState((previous) => applyServerEvent(previous, parsed));
@@ -73,6 +81,10 @@ export function useRoom(url: string = serverUrl()): UseRoom {
       }
     });
     socket.addEventListener("close", () => {
+      // 旧连接被主动替换时，不要把新连接的状态和队列带坏
+      if (socketRef.current !== socket) return;
+      // 断线时丢弃未发出的动作：重连后不该替玩家「补点」一次建房
+      outboxRef.current = [];
       setState((previous) => ({ ...previous, status: "closed" }));
     });
   }, [url]);
@@ -84,8 +96,14 @@ export function useRoom(url: string = serverUrl()): UseRoom {
 
   const send = useCallback((message: Record<string, unknown>) => {
     const socket = socketRef.current;
-    if (!socket || socket.readyState !== WebSocket.OPEN) return;
-    socket.send(JSON.stringify(message));
+    const data = JSON.stringify(message);
+    if (!socket || socket.readyState === WebSocket.CONNECTING) {
+      // 只缓冲连接建立期间的点击（上限 20 条，避免断线时无限堆积）
+      if (outboxRef.current.length < 20) outboxRef.current.push(data);
+      return;
+    }
+    if (socket.readyState !== WebSocket.OPEN) return;
+    socket.send(data);
   }, []);
 
   const dispatch = useCallback(
