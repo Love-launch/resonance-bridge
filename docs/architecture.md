@@ -356,6 +356,10 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 
 错误上报只带错误码与堆栈，不带业务载荷。
 
+传输层兜底（W5-4）：`server.handle` / `disconnect` 的异常在 `apps/server/src/http.ts` 收口，
+记一条日志并只给当前连接回 `E_INTERNAL`，**不关闭连接、不影响其他房间**——
+单条畸形动作不该演变成整进程故障。回归用例在 `apps/server/test/transport.test.ts`。
+
 ---
 
 ## 12. 测试策略

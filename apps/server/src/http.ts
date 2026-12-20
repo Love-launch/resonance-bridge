@@ -3,7 +3,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { WebSocketServer } from "ws";
-import { MAX_MESSAGE_BYTES, PROTOCOL_VERSION, type ServerEvent } from "@rb/protocol";
+import { ERROR_MESSAGES, MAX_MESSAGE_BYTES, PROTOCOL_VERSION, type ServerEvent } from "@rb/protocol";
 import type { Connection, GameServer } from "./core.js";
 import { ulid } from "./ids.js";
 
@@ -23,6 +23,31 @@ function tooLarge(): ServerEvent {
     type: "error",
     payload: { code: "E_TOO_LARGE", message: `单帧消息不得超过 ${MAX_MESSAGE_BYTES} 字节` },
   } as ServerEvent;
+}
+
+/** 单次消息处理异常的兜底：只回这一条错误，连接与其他房间都不受影响。 */
+function internalError(): ServerEvent {
+  return {
+    v: PROTOCOL_VERSION,
+    id: ulid(),
+    ts: Date.now(),
+    type: "error",
+    payload: { code: "E_INTERNAL", message: ERROR_MESSAGES.E_INTERNAL },
+  } as ServerEvent;
+}
+
+/** 业务层抛错不能带走进程：记日志，给当前连接回稳定错误码。 */
+function guard(connection: Connection, action: () => void): void {
+  try {
+    action();
+  } catch (error) {
+    console.error("[server] 处理消息时异常", error);
+    try {
+      connection.send(internalError());
+    } catch {
+      // 连接已经不可写：异常已被隔离，无需再处理
+    }
+  }
 }
 
 export function createHttpServer(server: GameServer) {
@@ -80,13 +105,13 @@ export function createHttpServer(server: GameServer) {
       try {
         parsed = JSON.parse(Buffer.isBuffer(data) ? data.toString("utf8") : String(data));
       } catch {
-        server.handle(connection, { type: "__invalid_json__" });
+        guard(connection, () => server.handle(connection, { type: "__invalid_json__" }));
         return;
       }
-      server.handle(connection, parsed);
+      guard(connection, () => server.handle(connection, parsed));
     });
 
-    socket.on("close", () => server.disconnect(connection));
+    socket.on("close", () => guard(connection, () => server.disconnect(connection)));
   });
 
   return { http, wss, address: () => http.address() as AddressInfo | null };
