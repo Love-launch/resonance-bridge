@@ -41,6 +41,7 @@ pnpm build        # 全仓构建
 pnpm test         # 全仓单测
 pnpm schema:content  # 场景内容校验（schema + 跨字段规则）
 pnpm dev:server   # 权威服务端（PORT / RB_DB 见 apps/server）
+pnpm dev:web      # 客户端（VITE_WS_URL 见 apps/web）
 ```
 
 包结构：`packages/{protocol,engine,content,testkit}`、`apps/{server,web}`、`services/ai`。
