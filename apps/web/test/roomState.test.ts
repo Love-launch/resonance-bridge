@@ -56,12 +56,31 @@ describe("客户端投影归约", () => {
     expect(verifyViewHash(view)).toBe(true);
   });
 
-  it("投影被改动时 hashOk 变 false（不静默渲染）", () => {
-    const view = makeView();
-    const tampered = { ...view, myClues: [{ id: "clue-x", text: "别人的线索", requiresEvidence: false }] };
-    const next = applyServerEvent(initialState, envelope("view.patch", { view: tampered }));
+  it("投影被改动时保留上一份可信投影并转只读（不静默渲染）", () => {
+    const good = makeView();
+    const trusted = applyServerEvent(initialState, envelope("view.sync", { view: good }));
+    expect(trusted.hashOk).toBe(true);
+
+    const tampered = { ...good, myClues: [{ id: "clue-x", text: "别人的线索", requiresEvidence: false }] };
+    const next = applyServerEvent(trusted, envelope("view.patch", { view: tampered }));
+
     expect(next.hashOk).toBe(false);
+    // 界面继续显示上一份通过校验的投影，被改过的内容不落地
+    expect(next.view).toEqual(trusted.view);
+    expect(JSON.stringify(next.view)).not.toContain("别人的线索");
     expect(verifyViewHash(tampered as RoleView)).toBe(false);
+  });
+
+  it("校验失败后，下一份合法投影可以恢复渲染", () => {
+    const good = makeView();
+    let state = applyServerEvent(initialState, envelope("view.sync", { view: good }));
+    state = applyServerEvent(state, envelope("view.patch", { view: { ...good, turn: 99 } }));
+    expect(state.hashOk).toBe(false);
+
+    const repaired = makeView({ turn: 4 });
+    state = applyServerEvent(state, envelope("view.sync", { view: repaired }));
+    expect(state.hashOk).toBe(true);
+    expect(state.view?.turn).toBe(4);
   });
 
   it("viewHash 与字段顺序无关", () => {
