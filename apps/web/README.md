@@ -34,11 +34,13 @@ W2-2 已按 `RoleView.actions` 白名单开放玩法动作：
 | 消息归约 + `viewHash` 校验 | `src/roomState.ts`（哈希不一致时界面明确告警，不静默渲染） |
 | 界面 | `src/App.tsx`：房间入口、本方线索、公开桥段、语句卡发言、指定段落、提交桥梁、复盘已读 |
 | 单测 | `test/roomState.test.ts`（归约与哈希校验） |
-| 双浏览器端到端 | `e2e/dual-browser.spec.ts`（`pnpm test:e2e`，根目录执行） |
+| 双浏览器端到端 | `e2e/dual-browser.spec.ts`（整局：6+2 次发言、6 段指定、提交、复盘已读；`pnpm test:e2e`，根目录执行） |
 
 按钮只按投影里的 `actions` 开放：不在白名单的动作直接禁用，不做本地推算，也不存在「能点但服务端不支持」的路径。
 
 端到端会起两个真实进程（`apps/server` 内存存储 + Vite dev，`--strictPort` 占 5173），用两个浏览器上下文各连一条 WebSocket。
+它跑的是**整局**，同时充当限流校准的测量样本：结尾打印一行 `[calibration]`（整局耗时、单侧发言连发跨度、动作数），
+中途任何一次被限流都会让页面出现错误区，测试直接红。阈值定案见 [../docs/decisions/0004-rate-limit-ttl-calibration.md](../docs/decisions/0004-rate-limit-ttl-calibration.md)。
 CI 里由 `e2e` job 跑：`pnpm --filter @rb/web exec playwright install --with-deps chromium` 装浏览器、`pnpm build` 先出 dist，再 `pnpm test:e2e`；失败时上传 trace。
 本机只有系统 Chrome 时：`PLAYWRIGHT_CHROMIUM_PATH=/opt/google/chrome/chrome PLAYWRIGHT_NO_SANDBOX=1 pnpm test:e2e`。
 `reuseExistingServer` 仅在非 CI 下为真——本地可以复用已起的 dev server，CI 下端口被占就报错，避免假绿。

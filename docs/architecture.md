@@ -111,17 +111,19 @@ packages/testkit → packages/{protocol,engine}（仅测试用）
 - 座位与凭证绑定；一人一座；重连凭同一凭证恢复原座位。
 - 凭证泄露的处置：作废该凭证并让对应座位重新申领，事件日志保留痕迹。
 
-### 3.4 回收与限流（W2-3 加固）
+### 3.4 回收与限流（W2-3 加固，W3-3 按整局数据校准）
 
 | 项 | 默认值 | 行为 |
 | --- | --- | --- |
 | 房间空闲回收 | 30 分钟（`RB_ROOM_TTL_MS`） | 定时 `sweep()`（`RB_SWEEP_MS`，默认 60 秒）；回收后房间码与凭证都失效，在线连接收到 `E_TIMEOUT` |
 | 动作限流 | 30 次 / 10 秒 / 座位 | 超限 `E_RATE_LIMITED`；同一 `actionId` 的幂等重放走缓存，不消耗额度 |
-| 发言限流 | 3 次 / 10 秒 / 座位 | 同上，比动作更紧，保证对话节奏 |
+| 发言限流 | 6 次 / 10 秒 / 座位 | 同上，比动作更紧；一个场景共 8 张语句卡，6 次覆盖「三句线索 + 三次追问/复述」的连发峰值 |
 | 单帧体积 | 8 KiB（`MAX_MESSAGE_BYTES`） | 超过返回 `E_TOO_LARGE` 并以 1009 关闭；帧层 16 KiB 是最后的兜底 |
 
 回收只摘内存里的房间索引，**不删事件日志**（事件只追加，架构 §8.2）。
 阈值是服务端实现参数，不进入协议契约；协议只保证错误码稳定。
+阈值来自整局 e2e 的实测数据（整局 1.9 s、单侧发言峰值 6 次 / 252 ms、单侧动作 12 次），
+依据与备选方案见 [decisions/0004-rate-limit-ttl-calibration.md](decisions/0004-rate-limit-ttl-calibration.md)。
 
 ---
 
@@ -393,4 +395,5 @@ PLAYWRIGHT_CHROMIUM_PATH=/opt/google/chrome/chrome PLAYWRIGHT_NO_SANDBOX=1 pnpm 
 | D14 | 许可：MIT | [LICENSE](../LICENSE) |
 | — | CI 的 gitleaks 扫描范围 | [decisions/0002-gitleaks-scope.md](decisions/0002-gitleaks-scope.md) |
 | — | 玩法参数：回合上限 / 动作消耗 / 计分权重 | [decisions/0003-gameplay-params.md](decisions/0003-gameplay-params.md) |
+| — | 限流与 TTL 阈值的整局校准 | [decisions/0004-rate-limit-ttl-calibration.md](decisions/0004-rate-limit-ttl-calibration.md) |
 | — | 新决策请复制 [decisions/0000-template.md](decisions/0000-template.md) | — |
