@@ -17,5 +17,15 @@
 
 ## 状态
 
-首提**无 `package.json`**，仅占位。W1 先落地“投影断言 + 泄漏扫描”两项，
-并在 CI 中加入“负例必须变红”的自检。
+W1-3 已落地：
+
+| 能力 | 入口 |
+| --- | --- |
+| 隔离断言 | `assertProjectionIsolation({ view, content, role })`、`findLeaks` |
+| 一步到位检查 | `projectAndCheck(state, content, { seq, presence })`：产出 → 协议校验 → 隔离断言 |
+| 负例夹具 | `makeLeakyView`（schema 合法但泄漏）、`makeViewWithExtraField`（strict schema 必拒） |
+| 回放对拍 | `assertDeterministicReplay(log, initialState, ctx)` |
+
+7 个用例，其中三条是**负例必红**：泄漏版投影必须被隔离断言抓到、多字段投影必须被
+strict schema 拒绝、篡改事件后回放必须报分歧。另有真实内容 `bridge-01` 的
+content↔engine 兼容性集成测试。
