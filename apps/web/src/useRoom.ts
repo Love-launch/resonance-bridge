@@ -32,11 +32,12 @@ export interface SegmentChoice {
 export interface UseRoom {
   state: RoomState;
   connect: () => void;
-  createRoom: (contentId: string, displayName: string) => void;
+  createRoom: (contentId: string, displayName: string, freeText?: boolean) => void;
   joinRoom: (code: string, displayName: string) => void;
   setReady: (ready: boolean) => void;
   startRoom: () => void;
   speakCard: (cardId: string) => void;
+  speakText: (text: string) => void;
   assignSegment: (segment: number, choice: string) => void;
   submitBridge: (segments: SegmentChoice[]) => void;
   ackDebrief: () => void;
@@ -103,13 +104,13 @@ export function useRoom(url: string = serverUrl()): UseRoom {
   );
 
   const createRoom = useCallback(
-    (contentId: string, displayName: string) => {
+    (contentId: string, displayName: string, freeText = false) => {
       send({
         v: PROTOCOL_VERSION,
         type: "room.create",
         id: ulid(),
         ts: Date.now(),
-        payload: { actionId: actionId("create"), contentId, displayName },
+        payload: { actionId: actionId("create"), contentId, displayName, freeText },
       });
     },
     [send],
@@ -136,6 +137,10 @@ export function useRoom(url: string = serverUrl()): UseRoom {
     (cardId: string) => dispatch("comm.speak", { mode: "card", cardId }, "speak"),
     [dispatch],
   );
+  const speakText = useCallback(
+    (text: string) => dispatch("comm.speak", { mode: "text", text }, "speak"),
+    [dispatch],
+  );
   const assignSegment = useCallback(
     (segment: number, choice: string) => dispatch("bridge.assign", { segment, choice }, "assign"),
     [dispatch],
@@ -155,6 +160,7 @@ export function useRoom(url: string = serverUrl()): UseRoom {
     setReady,
     startRoom,
     speakCard,
+    speakText,
     assignSegment,
     submitBridge,
     ackDebrief,

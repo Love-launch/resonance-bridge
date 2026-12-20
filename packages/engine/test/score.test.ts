@@ -7,7 +7,7 @@ import { makeContent, makeCtx, solutionSegments } from "./fixtures.js";
 function playing(turns = 8): { state: GameState; ctx: ReduceCtx } {
   const content = makeContent({ turns });
   const ctx = makeCtx(content);
-  let state = createInitialState("rb_room_demo01", content);
+  let state = createInitialState("rb_room_demo01", content, { freeText: true });
   state = joinSeat(state, "a", 1);
   state = joinSeat(state, "b", 2);
   let result = reduce(state, { type: "room.ready", actor: "a", ready: true }, ctx);

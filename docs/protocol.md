@@ -34,13 +34,13 @@
 
 | `type` | 用途 | `payload` 要点 | 幂等键 | 允许阶段 |
 | --- | --- | --- | --- | --- |
-| `room.create` | 创建房间 | `contentId`、`displayName` | `actionId` | 任意 |
+| `room.create` | 创建房间 | `contentId`、`displayName`、`freeText?`（房间级开关，默认 `false`） | `actionId` | 任意 |
 | `room.join` | 加入房间 | `code`（6 位）、`displayName` | `actionId` | `created/ready` |
 | `room.leave` | 离开座位 | — | `actionId` | `created/ready/playing` |
 | `room.ready` | 座位就绪 | `ready: boolean` | `actionId` | `created/ready` |
 | `room.start` | 开始一局 | — | `actionId` | `ready`（需两座就绪） |
 | `session.resume` | 断线重连 | `credential`（`rb_sess_` 前缀）、`lastSeq` | — | `playing` |
-| `comm.speak` | 受限发言 | `mode`（`"card"` \| `"text"`）、`cardId?`、`text?`（≤ 40 字） | `actionId` | `playing` |
+| `comm.speak` | 受限发言 | `mode`（`"card"` \| `"text"`）、`cardId?`、`text?`（≤ 48 字；需房间开启自由文本） | `actionId` | `playing` |
 | `bridge.assign` | 指定某段走法 | `segment`（1..6）、`choice` | `actionId` | `playing` |
 | `bridge.submit` | 提交桥梁 | `segments[6]` | `actionId` | `playing` |
 | `debrief.ack` | 标记复盘已读 | — | `actionId` | `settled` |
@@ -50,7 +50,10 @@
 - **幂等**：同一 `actionId` 只应用一次，重复提交返回同一结果事件，不重复写日志。
 - **权限**：动作必须来自该房间对应座位的凭证持有者，否则 `E_FORBIDDEN`。
 - **阶段**：不在允许阶段 → `E_PHASE`。
-- **限长**：自由文本 ≤ 40 字（按 Unicode 码点计），超出 → `E_TEXT_TOO_LONG`。
+- **限长**：自由文本 ≤ 48 字（按 Unicode 码点计），超出 → `E_TEXT_TOO_LONG`。
+- **开关**：自由文本是**房间级**开关（`room.create.freeText`），默认关闭；关闭时文本发言 → `E_TEXT_DISABLED`。
+- **审核**：自由文本在**事件生成之前**过入站审核（两侧同一套规则），命中 → `E_TEXT_REJECTED` 与固定中性文案；
+  不产生事件、不消耗回合、不写日志。响应不说明命中哪条规则，也不复述原文。
 - **体积**：单帧 ≤ 8 KiB（`MAX_MESSAGE_BYTES`），超出 → `E_TOO_LARGE` 并关闭连接（1009）。
 - **频率**：服务端按「房间 + 座位」限流，超限 → `E_RATE_LIMITED`；同一 `actionId` 的幂等重放不计入额度。
   具体阈值是实现参数，见 [architecture.md](architecture.md) §3.4。
@@ -103,6 +106,8 @@
 | `E_PHASE` | 409 | 当前阶段不允许该动作 | 按最新投影修正 UI |
 | `E_CONFLICT` | 409 | 同一段落被并发指定 | 以服务端投影为准 |
 | `E_TEXT_TOO_LONG` | 422 | 自由文本超长 | 截断后重提 |
+| `E_TEXT_DISABLED` | 409 | 房间未开启自由文本 | 改用语句卡，或下一局建房时打开开关 |
+| `E_TEXT_REJECTED` | 422 | 内容未通过入站审核（固定中性文案） | 换一种说法再试 |
 | `E_TOO_LARGE` | 413 | 单帧消息超过体积上限 | 拆小消息，不要重试同一帧 |
 | `E_CONTENT_UNAVAILABLE` | 422 | 指定内容不存在或校验失败 | 换内容或联系维护者 |
 | `E_RATE_LIMITED` | 429 | 发言频率超限 | 退避后重试 |
@@ -136,6 +141,7 @@
 | --- | --- | --- |
 | `role` | `"a"` \| `"b"` | 本方角色 |
 | `scene` | object | 当前场景：`id`（建房时的 `contentId`）与 `title`；只含公开元数据，不含线索 |
+| `freeTextEnabled` | boolean | 本房间是否开启自由文本；关闭时界面只开放语句卡 |
 | `phase` | string | 见架构 §3.2 |
 | `turn` | number | 当前回合 |
 | `turnsLeft` | number | 剩余回合 |

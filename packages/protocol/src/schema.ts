@@ -90,6 +90,8 @@ export const roleViewSchema = z.strictObject({
   role: z.enum(["a", "b"]),
   scene: sceneSchema,
   phase: z.enum(["created", "ready", "playing", "settled", "closed"]),
+  /** 本房间是否开启自由文本；关闭时界面只开放语句卡。 */
+  freeTextEnabled: z.boolean(),
   turn: z.number().int().nonnegative(),
   turnsLeft: z.number().int().nonnegative(),
   myClues: z.array(clueSchema).max(12),
@@ -146,7 +148,13 @@ export const actionMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({
     ...envelope,
     type: z.literal("room.create"),
-    payload: z.strictObject({ ...withActionId, contentId, displayName }),
+    payload: z.strictObject({
+      ...withActionId,
+      contentId,
+      displayName,
+      /** 房间级开关：开启后双方都能发 ≤48 字自由文本；默认关闭，只用语句卡。 */
+      freeText: z.boolean().optional(),
+    }),
   }),
   z.strictObject({
     ...envelope,

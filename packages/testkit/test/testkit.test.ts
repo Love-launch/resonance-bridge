@@ -37,7 +37,7 @@ interface Run {
 function playThrough(options: { submitWrong?: boolean } = {}): Run {
   const content = loadScenario();
   const ctx: ReduceCtx = { now: 1_766_000_000_000, content };
-  let state = createInitialState("rb_room_demo01", content);
+  let state = createInitialState("rb_room_demo01", content, { freeText: true });
   state = joinSeat(state, "a", ctx.now);
   state = joinSeat(state, "b", ctx.now);
 
@@ -119,7 +119,7 @@ describe("投影隔离", () => {
 describe("回放与内容集成", () => {
   it("真实事件流可确定性重放", () => {
     const { ctx, state, log } = playThrough();
-    const initial = createInitialState("rb_room_demo01", ctx.content);
+    const initial = createInitialState("rb_room_demo01", ctx.content, { freeText: true });
     const withSeats = joinSeat(joinSeat(initial, "a", ctx.now), "b", ctx.now);
     expect(() => assertDeterministicReplay(log, withSeats, ctx)).not.toThrow();
     expect(state.phase).toBe("settled");
@@ -128,7 +128,7 @@ describe("回放与内容集成", () => {
 
   it("篡改事件后回放断言必须失败", () => {
     const { ctx, log } = playThrough();
-    const initial = joinSeat(joinSeat(createInitialState("rb_room_demo01", ctx.content), "a", ctx.now), "b", ctx.now);
+    const initial = joinSeat(joinSeat(createInitialState("rb_room_demo01", ctx.content, { freeText: true }), "a", ctx.now), "b", ctx.now);
     const tampered = log.map((event, index) => (index === 0 ? { ...event, payload: { ...(event.payload as object), tampered: true } } : event));
     expect(() => assertDeterministicReplay(tampered, initial, ctx)).toThrow(/分歧/);
   });

@@ -3,9 +3,9 @@ import { createInitialState, joinSeat, reduce } from "../src/reduce.js";
 import type { GameState, ReduceCtx } from "../src/types.js";
 import { makeContent, makeCtx, solutionSegments } from "./fixtures.js";
 
-function setup(turns = 8): { state: GameState; ctx: ReduceCtx } {
+function setup(turns = 8, freeText = false): { state: GameState; ctx: ReduceCtx } {
   const content = makeContent({ turns });
-  let state = createInitialState("rb_room_demo01", content);
+  let state = createInitialState("rb_room_demo01", content, { freeText });
   state = joinSeat(state, "a", 1);
   state = joinSeat(state, "b", 2);
   return { state, ctx: makeCtx(content) };
@@ -65,7 +65,7 @@ describe("房间生命周期", () => {
 
 describe("发言与回合", () => {
   it("每次发言消耗一个回合，用尽后判定 failed / TURNS_EXHAUSTED", () => {
-    const { state, ctx } = setup(2);
+    const { state, ctx } = setup(2, true);
     const playing = readyBoth(state, ctx);
     const started = reduce(playing, { type: "room.start", actor: "a" }, ctx);
     if (!started.ok) throw new Error(started.message);
@@ -93,12 +93,35 @@ describe("发言与回合", () => {
     if (!result.ok) expect(result.code).toBe("E_SCHEMA");
   });
 
-  it("超过 40 字的自由文本被拒（E_SCHEMA）", () => {
+  it("超过 48 字的自由文本被拒（E_SCHEMA）", () => {
+    const { state, ctx } = setup(8, true);
+    const started = reduce(readyBoth(state, ctx), { type: "room.start", actor: "a" }, ctx);
+    if (!started.ok) throw new Error(started.message);
+    const result = reduce(started.state, { type: "comm.speak", actor: "a", mode: "text", text: "字".repeat(49) }, ctx);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe("E_SCHEMA");
+  });
+
+  it("48 字刚好可以发出，且逐字计入回合", () => {
+    const { state, ctx } = setup(8, true);
+    const started = reduce(readyBoth(state, ctx), { type: "room.start", actor: "a" }, ctx);
+    if (!started.ok) throw new Error(started.message);
+    const text = "字".repeat(48);
+    const result = reduce(started.state, { type: "comm.speak", actor: "a", mode: "text", text }, ctx);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.state.spoken[0]?.text).toBe(text);
+    expect(result.state.turnsLeft).toBe(7);
+  });
+
+  it("房间未开启自由文本时，文本发言被拒（E_TEXT_DISABLED）", () => {
     const { state, ctx } = setup();
     const started = reduce(readyBoth(state, ctx), { type: "room.start", actor: "a" }, ctx);
     if (!started.ok) throw new Error(started.message);
-    const result = reduce(started.state, { type: "comm.speak", actor: "a", mode: "text", text: "字".repeat(41) }, ctx);
+    expect(started.state.freeTextEnabled).toBe(false);
+    const result = reduce(started.state, { type: "comm.speak", actor: "a", mode: "text", text: "我这边是石料" }, ctx);
     expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe("E_TEXT_DISABLED");
   });
 });
 

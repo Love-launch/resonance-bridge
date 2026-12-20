@@ -111,7 +111,7 @@ describe("一整局", () => {
     const { server, store } = serverWithStore();
     const a = recorder("conn-a");
     const b = recorder("conn-b");
-    server.handle(a, envelope("room.create", { actionId: "act-create-1", contentId: "bridge-01", displayName: "玩家A" }));
+    server.handle(a, envelope("room.create", { actionId: "act-create-1", contentId: "bridge-01", displayName: "玩家A", freeText: true }));
     const roomId = (a.events[0]?.payload as { roomId: string }).roomId;
     const code = (a.events[0]?.payload as { code: string }).code;
     server.handle(b, envelope("room.join", { actionId: "act-join-1", code, displayName: "玩家B" }));

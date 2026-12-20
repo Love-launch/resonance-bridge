@@ -25,7 +25,7 @@ function run(actions: EngineAction[], ctx: ReduceCtx, initial: GameState): Scrip
 }
 
 function baseState(ctx: ReduceCtx): GameState {
-  let state = createInitialState("rb_room_demo01", ctx.content);
+  let state = createInitialState("rb_room_demo01", ctx.content, { freeText: true });
   state = joinSeat(state, "a", 1);
   state = joinSeat(state, "b", 2);
   return state;

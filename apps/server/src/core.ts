@@ -7,6 +7,7 @@
  */
 
 import {
+  ERROR_MESSAGES,
   PROTOCOL_VERSION,
   parseClientMessage,
   type ContentSummary,
@@ -29,6 +30,7 @@ import {
 } from "@rb/engine";
 import { loadContent } from "@rb/content";
 import { listContentSummaries } from "./catalog.js";
+import { moderateText } from "./moderation.js";
 import { roomCode, ulid } from "./ids.js";
 import { DEFAULT_ACTION_RULE, DEFAULT_SPEAK_RULE, RateLimiter, type RateLimitRule } from "./rate.js";
 import { credentialsMatch, createCredential, hashCredential, newRoomId } from "./session.js";
@@ -117,7 +119,7 @@ export class GameServer {
     const message = parsed.value;
     switch (message.type) {
       case "room.create":
-        this.createRoom(connection, message.payload.contentId, message.payload.actionId);
+        this.createRoom(connection, message.payload);
         return;
       case "room.join":
         this.joinRoom(connection, message.payload.code, message.payload.actionId);
@@ -193,7 +195,11 @@ export class GameServer {
 
   /* ------------------------------------------------------------------ */
 
-  private createRoom(connection: Connection, contentId: string, actionId: string): void {
+  private createRoom(
+    connection: Connection,
+    payload: { contentId: string; actionId: string; freeText?: boolean },
+  ): void {
+    const { contentId, actionId } = payload;
     let content: EngineContent;
     try {
       content = this.contentProvider(contentId);
@@ -204,7 +210,10 @@ export class GameServer {
 
     const roomId = newRoomId();
     const code = this.uniqueCode();
-    let state = createInitialState(roomId, content);
+    // 自由文本是**房间级**开关（D5=C）：建房时定下，双方同规则；
+    // 默认关闭，只用语句卡，避免默认就把开放文本带给每一局。
+    const freeText = payload.freeText === true;
+    let state = createInitialState(roomId, content, { freeText });
     state = joinSeat(state, "a", this.now());
     const credential = createCredential();
 
@@ -324,6 +333,15 @@ export class GameServer {
     if (type === "comm.speak" && !this.speakLimiter.take(limitKey, this.now())) {
       this.sendError(connection, "E_RATE_LIMITED", "发言过于频繁，请稍后再试", undefined);
       return;
+    }
+
+    // 入站审核在事件生成**之前**：命中即返回中性错误，不产生事件、不消耗回合、不写日志。
+    // 两个座位走同一条路径，所以审核是双向对称的。
+    if (type === "comm.speak" && payload.mode === "text" && typeof payload.text === "string") {
+      if (!moderateText(payload.text).ok) {
+        this.sendError(connection, "E_TEXT_REJECTED", ERROR_MESSAGES.E_TEXT_REJECTED, actionId);
+        return;
+      }
     }
 
     const action = this.toEngineAction(type, binding.role, payload);

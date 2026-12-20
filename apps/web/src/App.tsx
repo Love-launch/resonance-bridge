@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import type { ContentSummary, PublicSegment, RoleView, StatementCard } from "@rb/protocol";
+import {
+  MAX_FREE_TEXT_CODE_POINTS,
+  type ContentSummary,
+  type PublicSegment,
+  type RoleView,
+  type StatementCard,
+} from "@rb/protocol";
 import { useContentList, type ContentListState } from "./contentApi.js";
 import { useRoom, type SegmentChoice, type UseRoom } from "./useRoom.js";
 import type { RoomState } from "./roomState.js";
@@ -11,6 +17,7 @@ export function App() {
   const [code, setCode] = useState("");
   const [name, setName] = useState("玩家");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [freeText, setFreeText] = useState(false);
 
   // 列表到达后默认选中第一个场景，少一次点击；用户点了别的就被覆盖
   useEffect(() => {
@@ -45,10 +52,21 @@ export function App() {
                   type="button"
                   data-testid="create-room"
                   disabled={!selected}
-                  onClick={() => selected && room.createRoom(selected.id, name || "玩家")}
+                  onClick={() => selected && room.createRoom(selected.id, name || "玩家", freeText)}
                 >
                   {selected ? `用《${selected.title}》建房` : "先选一个场景"}
                 </button>
+                <label className="check" htmlFor="free-text">
+                  <input
+                    id="free-text"
+                    type="checkbox"
+                    data-testid="free-text-toggle"
+                    checked={freeText}
+                    onChange={(event) => setFreeText(event.target.checked)}
+                  />
+                  <span>允许自由文本（≤{MAX_FREE_TEXT_CODE_POINTS} 字，双方同规则）</span>
+                </label>
+                <p className="muted">关闭时只能用语句卡；开启后每一句都会先过入站检查。</p>
               </div>
               <div className="form">
                 <label htmlFor="code">6 位房间码</label>
@@ -281,7 +299,7 @@ function Room({ view, state, room }: { view: RoleView; state: RoomState; room: U
         <>
           <section className="card">
             <h2>语句卡（受限发言）</h2>
-            <p className="muted">用卡片说话，一次一张；自由文本留到后续版本。</p>
+            <p className="muted">用卡片说话，一次一张；卡片文案由场景给出，双方一致。</p>
             <ul className="cards">
               {view.statementCards.map((card) => (
                 <li key={card.id}>
@@ -302,6 +320,7 @@ function Room({ view, state, room }: { view: RoleView; state: RoomState; room: U
             </ul>
           </section>
 
+          <SpeakPanel view={view} room={room} can={can} />
           <AssignPanel view={view} room={room} can={can} />
           <SubmitPanel view={view} room={room} can={can} />
         </>
@@ -352,6 +371,60 @@ function Room({ view, state, room }: { view: RoleView; state: RoomState; room: U
         </section>
       )}
     </>
+  );
+}
+
+function SpeakPanel({
+  view,
+  room,
+  can,
+}: {
+  view: RoleView;
+  room: UseRoom;
+  can: (action: string) => boolean;
+}) {
+  const [text, setText] = useState("");
+  const length = Array.from(text).length;
+
+  if (!view.freeTextEnabled) {
+    return (
+      <section className="card">
+        <h2>自由文本</h2>
+        <p className="muted" data-testid="free-text-off">
+          本房间未开启自由文本，请用上面的语句卡发言。想要更自由的表达，下一局建房时打开开关。
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="card">
+      <h2>自由文本（≤ {MAX_FREE_TEXT_CODE_POINTS} 字）</h2>
+      <p className="muted">每一句都会在生成消息前过一遍入站检查；没通过的内容不会进入房间记录，也不消耗回合。</p>
+      <div className="text-row">
+        <input
+          data-testid="speak-text"
+          aria-label="自由文本发言"
+          value={text}
+          maxLength={MAX_FREE_TEXT_CODE_POINTS}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <span className="muted" data-testid="text-count">
+          {length}/{MAX_FREE_TEXT_CODE_POINTS}
+        </span>
+        <button
+          type="button"
+          data-testid="speak-text-submit"
+          disabled={!can("comm.speak") || length === 0}
+          onClick={() => {
+            room.speakText(text);
+            setText("");
+          }}
+        >
+          发送
+        </button>
+      </div>
+    </section>
   );
 }
 

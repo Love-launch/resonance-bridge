@@ -41,6 +41,7 @@ export function projectRoleView(
     role,
     scene: { id: content.id, title: content.title },
     phase: state.phase,
+    freeTextEnabled: state.freeTextEnabled,
     turn: state.turn,
     turnsLeft: state.turnsLeft,
     myClues: content.roles[role].clues.map((clue) => ({
