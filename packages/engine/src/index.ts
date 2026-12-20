@@ -1,9 +1,16 @@
 /**
  * @rb/engine —— 舞台引擎。
  *
- * 硬约束：不读时钟、不取随机、不做 IO。时间与随机种子一律由调用方经 ReduceCtx 传入。
- * 阶段一（W1-0）只建立包骨架；W1-2 填充状态机、判定与计分重算。
+ * 硬约束：不读时钟、不取随机、不做 IO；时间与内容一律经参数传入。
+ * 对外只暴露四类能力：建局/入座、reduce、投影、回放。
  */
 
-/** 包的自我标识，便于日志与集成测试确认加载了正确实现。 */
-export const ENGINE_PACKAGE = "@rb/engine" as const;
+export * from "./types.js";
+export { createInitialState, joinSeat, reduce, solutionOf } from "./reduce.js";
+export type { Solution } from "./reduce.js";
+export { computeScore, spokenCounts } from "./score.js";
+export type { Score } from "./score.js";
+export { projectRoleView, peerOf } from "./project.js";
+export type { ProjectOptions } from "./project.js";
+export { appendStoredEvent, replay } from "./replay.js";
+export type { ReplayDivergence, ReplayResult, StoredEvent } from "./replay.js";
