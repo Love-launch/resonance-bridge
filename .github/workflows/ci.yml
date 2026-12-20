@@ -1,0 +1,76 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    name: hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 禁止入库的路径
+        run: |
+          set -euo pipefail
+          bad=$(git ls-files | grep -E '^(docs/internal/|docs/legal-drafts/|cost/)|(^|/)\.env($|\.)' | grep -v '\.env\.example$' || true)
+          if [ -n "$bad" ]; then echo "::error::以下路径不得入库："; echo "$bad"; exit 1; fi
+      - name: LICENSE 版权行不得留占位符
+        run: |
+          set -euo pipefail
+          head -3 LICENSE
+          if grep -qF '[fullname]' LICENSE; then echo "::error::LICENSE 仍是 [fullname] 占位符"; exit 1; fi
+      - name: README 必备声明
+        run: |
+          set -euo pipefail
+          for s in 'SIMULATED' 'AI 模拟，非真人' '不是心理咨询'; do
+            grep -qF "$s" README.md || { echo "::error::README 缺少必备声明：$s"; exit 1; }
+          done
+      - name: 固定标签必须用全角逗号
+        run: |
+          set -euo pipefail
+          # 只检查产品面路径：规则说明类文档会引用错误写法，不该自伤
+          TARGETS="README.md docs/architecture.md docs/protocol.md docs/content-schema.json packages apps services"
+          if grep -rF 'AI 模拟（非真人）' $TARGETS 2>/dev/null; then
+            echo "::error::发现括号版标签，应统一为「AI 模拟，非真人」"; exit 1
+          fi
+          if grep -rF 'AI 模拟,非真人' $TARGETS 2>/dev/null; then
+            echo "::error::发现半角逗号版标签，应统一为「AI 模拟，非真人」"; exit 1
+          fi
+      - name: 禁用词（只拦"断言式"宣称，不拦否定句）
+        run: |
+          set -euo pipefail
+          # 注意：不能用"治疗/疗愈/疗效"做裸词黑名单——免责声明本身必须写"不宣称疗效"，
+          # 裸词表会把合规文案一起拦下。所以只拦断言式表述。
+          hits=$(grep -rnE '疗效显著|治愈率|保证提升|包治|彻底治愈|立刻见效|根治' \
+                   --include='*.md' --include='*.json' \
+                   README.md packages apps services 2>/dev/null || true)
+          if [ -n "$hits" ]; then echo "::error::发现疗效类断言："; echo "$hits"; exit 1; fi
+      - name: runner 只允许 ubuntu（公开仓 macOS 仍计费）
+        run: |
+          set -euo pipefail
+          if grep -rnE 'runs-on: *(macos|windows)' .github/workflows/ ; then
+            echo "::error::禁止使用 macos/windows runner"; exit 1
+          fi
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: |
+          set -euo pipefail
+          V=8.18.2
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${V}/gitleaks_${V}_linux_x64.tar.gz" | tar -xz gitleaks
+          ./gitleaks detect --source . --redact -v --log-opts="--all"
