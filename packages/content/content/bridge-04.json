@@ -8,6 +8,9 @@
   "meta": {
     "language": "zh-CN",
     "estimatedMinutes": 18,
+    "theme": "风险取舍",
+    "difficulty": "挑战",
+    "summary": "山谷横风不断，先谈清风险再决定每一段怎么搭。",
     "turns": 12,
     "notice": "本场景为模拟推演，用于练习沟通方式，不是心理咨询，也不用于任何评估或诊断。",
     "tags": ["communication", "cooperation", "risk"]

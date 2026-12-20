@@ -1,15 +1,24 @@
-import { useState } from "react";
-import type { PublicSegment, RoleView, StatementCard } from "@rb/protocol";
+import { useEffect, useState } from "react";
+import type { ContentSummary, PublicSegment, RoleView, StatementCard } from "@rb/protocol";
+import { useContentList, type ContentListState } from "./contentApi.js";
 import { useRoom, type SegmentChoice, type UseRoom } from "./useRoom.js";
 import type { RoomState } from "./roomState.js";
 
 export function App() {
   const room = useRoom();
   const { state } = room;
+  const scenes = useContentList();
   const [code, setCode] = useState("");
   const [name, setName] = useState("玩家");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  // 列表到达后默认选中第一个场景，少一次点击；用户点了别的就被覆盖
+  useEffect(() => {
+    if (selectedId === null && scenes.items.length > 0) setSelectedId(scenes.items[0]?.id ?? null);
+  }, [scenes.items, selectedId]);
 
   const view: RoleView | null = state.view;
+  const selected = scenes.items.find((item) => item.id === selectedId) ?? null;
 
   return (
     <main className="page">
@@ -24,44 +33,52 @@ export function App() {
       {view ? (
         <Room view={view} state={state} room={room} />
       ) : (
-        <section className="card">
-          <h2>进入房间</h2>
-          <div className="forms">
-            <div className="form">
-              <label htmlFor="name">你的名字</label>
-              <input id="name" value={name} maxLength={20} onChange={(event) => setName(event.target.value)} />
-              <button type="button" data-testid="create-room" onClick={() => room.createRoom("bridge-01", name || "玩家")}>
-                创建房间
-              </button>
+        <>
+          <ScenePicker scenes={scenes} selectedId={selectedId} onSelect={setSelectedId} />
+          <section className="card">
+            <h2>进入房间</h2>
+            <div className="forms">
+              <div className="form">
+                <label htmlFor="name">你的名字</label>
+                <input id="name" value={name} maxLength={20} onChange={(event) => setName(event.target.value)} />
+                <button
+                  type="button"
+                  data-testid="create-room"
+                  disabled={!selected}
+                  onClick={() => selected && room.createRoom(selected.id, name || "玩家")}
+                >
+                  {selected ? `用《${selected.title}》建房` : "先选一个场景"}
+                </button>
+              </div>
+              <div className="form">
+                <label htmlFor="code">6 位房间码</label>
+                <input
+                  id="code"
+                  value={code}
+                  maxLength={6}
+                  placeholder="ABC123"
+                  onChange={(event) => setCode(event.target.value.toUpperCase())}
+                />
+                <button
+                  type="button"
+                  data-testid="join-room"
+                  onClick={() => room.joinRoom(code, name || "玩家")}
+                  disabled={code.length !== 6}
+                >
+                  加入房间
+                </button>
+              </div>
             </div>
-            <div className="form">
-              <label htmlFor="code">6 位房间码</label>
-              <input
-                id="code"
-                value={code}
-                maxLength={6}
-                placeholder="ABC123"
-                onChange={(event) => setCode(event.target.value.toUpperCase())}
-              />
-              <button
-                type="button"
-                data-testid="join-room"
-                onClick={() => room.joinRoom(code, name || "玩家")}
-                disabled={code.length !== 6}
-              >
-                加入房间
-              </button>
-            </div>
-          </div>
-          {state.status === "closed" && (
-            <p className="warn">
-              与服务端的连接已断开。
-              <button type="button" className="link" onClick={room.connect}>
-                重新连接
-              </button>
-            </p>
-          )}
-        </section>
+            {state.status === "closed" && (
+              <p className="warn">
+                与服务端的连接已断开。
+                <button type="button" className="link" onClick={room.connect}>
+                  重新连接
+                </button>
+              </p>
+            )}
+          </section>
+        </>
       )}
 
       {state.errors.length > 0 && (
@@ -86,6 +103,72 @@ export function App() {
       </footer>
     </main>
   );
+}
+
+function ScenePicker({
+  scenes,
+  selectedId,
+  onSelect,
+}: {
+  scenes: ContentListState;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <section className="card" aria-labelledby="scene-heading">
+      <h2 id="scene-heading">选择场景</h2>
+      <p className="muted">全部场景均为模拟推演（SIMULATED），用来练习沟通方式，不是心理咨询。</p>
+
+      {scenes.status === "loading" && (
+        <p className="muted" data-testid="scene-loading">
+          正在加载场景列表…
+        </p>
+      )}
+
+      {scenes.status === "error" && (
+        <p className="warn">
+          {scenes.message}{" "}
+          <button type="button" className="link" onClick={scenes.reload}>
+            重试
+          </button>
+        </p>
+      )}
+
+      {scenes.items.length > 0 && (
+        <ul className="scenes" data-testid="scene-list" aria-label="可选场景">
+          {scenes.items.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                className={item.id === selectedId ? "scene selected" : "scene"}
+                data-testid={`scene-${item.id}`}
+                aria-pressed={item.id === selectedId}
+                onClick={() => onSelect(item.id)}
+              >
+                <span className="scene-head">
+                  <strong>{item.title}</strong>
+                  <span className="badge">SIMULATED</span>
+                </span>
+                <span className="scene-meta">
+                  {item.theme} · {item.difficulty} · 约 {item.estimatedMinutes} 分钟 · {item.turns} 回合
+                </span>
+                <span className="scene-summary">{item.summary}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="muted" data-testid="selected-scene">
+        {selectedLabel(scenes.items, selectedId)}
+      </p>
+    </section>
+  );
+}
+
+function selectedLabel(items: ContentSummary[], selectedId: string | null): string {
+  const selected = items.find((item) => item.id === selectedId);
+  return selected ? `当前选择：${selected.title}（${selected.theme} · ${selected.difficulty}）` : "尚未选择场景";
 }
 
 function labelOfStatus(status: string): string {
@@ -119,6 +202,13 @@ function Room({ view, state, room }: { view: RoleView; state: RoomState; room: U
           </span>
         </div>
         <dl className="meta">
+          <div>
+            <dt>场景</dt>
+            <dd data-testid="room-scene">
+              {view.scene.title}
+              <span className="muted"> · {view.scene.id} · SIMULATED</span>
+            </dd>
+          </div>
           <div>
             <dt>你的角色</dt>
             <dd>{view.role === "a" ? "上游一侧（a）" : "下游一侧（b）"}</dd>

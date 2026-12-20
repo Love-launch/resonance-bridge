@@ -80,8 +80,15 @@ export const roleViewLabelsSchema = z.strictObject({
   simulatedNotice: z.string().min(8),
 });
 
+/** 当前房间所用的场景；只含公开元数据，不含任何线索。 */
+export const sceneSchema = z.strictObject({
+  id: contentId,
+  title: z.string().min(2).max(40),
+});
+
 export const roleViewSchema = z.strictObject({
   role: z.enum(["a", "b"]),
+  scene: sceneSchema,
   phase: z.enum(["created", "ready", "playing", "settled", "closed"]),
   turn: z.number().int().nonnegative(),
   turnsLeft: z.number().int().nonnegative(),
@@ -99,6 +106,35 @@ export type RoleView = z.infer<typeof roleViewSchema>;
 export type Clue = z.infer<typeof clueSchema>;
 export type StatementCard = z.infer<typeof statementCardSchema>;
 export type PublicSegment = z.infer<typeof publicSegmentSchema>;
+export type Scene = z.infer<typeof sceneSchema>;
+
+/* ------------------------------------------------------------------ */
+/* 内容目录（HTTP `GET /content`）                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 场景选择界面需要的**公开**元数据。
+ *
+ * 刻意不含线索、语句卡与正确答案：目录接口是给还没入座的玩家看的，
+ * 泄漏任何判定用字段都会让信息隔离失效。
+ */
+export const contentSummarySchema = z.strictObject({
+  id: contentId,
+  title: z.string().min(2).max(40),
+  theme: z.string().min(2).max(12),
+  difficulty: z.enum(["入门", "进阶", "挑战"]),
+  summary: z.string().min(8).max(40),
+  turns: z.number().int().min(4).max(20),
+  estimatedMinutes: z.number().int().min(5).max(30),
+  simulated: z.literal(true),
+});
+
+export const contentListSchema = z.strictObject({
+  items: z.array(contentSummarySchema).min(1).max(20),
+});
+
+export type ContentSummary = z.infer<typeof contentSummarySchema>;
+export type ContentList = z.infer<typeof contentListSchema>;
 
 /* ------------------------------------------------------------------ */
 /* 动作（客户端 → 服务端）                                             */

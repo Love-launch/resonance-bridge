@@ -39,6 +39,7 @@ export function projectRoleView(
 
   const base: Omit<RoleView, "viewHash"> = {
     role,
+    scene: { id: content.id, title: content.title },
     phase: state.phase,
     turn: state.turn,
     turnsLeft: state.turnsLeft,

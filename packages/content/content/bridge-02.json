@@ -8,6 +8,9 @@
   "meta": {
     "language": "zh-CN",
     "estimatedMinutes": 12,
+    "theme": "夜间协作",
+    "difficulty": "入门",
+    "summary": "夜色里灯很暗，只靠言语对齐材料，把渡口的桥搭起来。",
     "turns": 10,
     "notice": "本场景为模拟推演，用于练习沟通方式，不是心理咨询，也不用于任何评估或诊断。",
     "tags": ["communication", "cooperation", "night"]

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   LABEL_AI_SIMULATED,
   PROTOCOL_VERSION,
+  contentListSchema,
   parseClientMessage,
   parseRoleView,
   parseServerMessage,
@@ -116,6 +117,36 @@ describe("投影 RoleView", () => {
     expect(parseRoleView({ ...view, publicSegments: [{ ...first, choices: [] }, ...view.publicSegments.slice(1)] }).ok).toBe(
       false,
     );
+  });
+
+  it("投影必须带场景（id + title），缺了就被拒", () => {
+    const view = makeRoleView();
+    const { scene: _scene, ...withoutScene } = view;
+    expect(parseRoleView(withoutScene).ok).toBe(false);
+    expect(parseRoleView({ ...view, scene: { id: "Bridge-01", title: "涨水的河" } }).ok).toBe(false);
+  });
+});
+
+describe("内容目录", () => {
+  const summary = {
+    id: "bridge-01",
+    title: "涨水的河",
+    theme: "应急搭建",
+    difficulty: "入门",
+    summary: "河水上涨，两人各持一半材料条件，拼出能过人的六段桥。",
+    turns: 10,
+    estimatedMinutes: 15,
+    simulated: true,
+  };
+
+  it("接受合法目录", () => {
+    expect(contentListSchema.safeParse({ items: [summary] }).success).toBe(true);
+  });
+
+  it("目录项夹带线索时被拒（strict）", () => {
+    expect(contentListSchema.safeParse({ items: [{ ...summary, clues: [] }] }).success).toBe(false);
+    expect(contentListSchema.safeParse({ items: [{ ...summary, simulated: false }] }).success).toBe(false);
+    expect(contentListSchema.safeParse({ items: [] }).success).toBe(false);
   });
 });
 

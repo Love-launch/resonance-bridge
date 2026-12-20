@@ -111,6 +111,21 @@
 
 错误码是**稳定契约**：新增码只能追加，不复用旧码含义。
 
+### 4.1 HTTP 端点
+
+除 WebSocket 外，服务端只暴露两个**只读** HTTP 端点：
+
+| 方法与路径 | 用途 | 响应 |
+| --- | --- | --- |
+| `GET /healthz` | 健康检查 | `{ "ok": true, "rooms": <房间数> }` |
+| `GET /content` | 场景目录（公开元数据） | `{ "items": ContentSummary[] }` |
+
+`ContentSummary` 只含 `id`、`title`、`theme`、`difficulty`（`"入门"` \| `"进阶"` \| `"挑战"`）、`summary`、`turns`、`estimatedMinutes`、`simulated`（恒为 `true`）八个字段。
+
+- 目录面向**尚未入座**的玩家：不含线索、语句卡、正确答案，也不含任何房间信息。
+- 允许跨源读取（`access-control-allow-origin: *`）：这里没有任何隐私数据，静态托管的前端需要它才能列出场景。
+- 入座之后的一切状态仍只走 WebSocket 投影，`/content` 不接受写入。
+
 ---
 
 ## 5. 投影 RoleView
@@ -120,6 +135,7 @@
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | `role` | `"a"` \| `"b"` | 本方角色 |
+| `scene` | object | 当前场景：`id`（建房时的 `contentId`）与 `title`；只含公开元数据，不含线索 |
 | `phase` | string | 见架构 §3.2 |
 | `turn` | number | 当前回合 |
 | `turnsLeft` | number | 剩余回合 |
