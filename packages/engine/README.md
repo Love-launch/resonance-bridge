@@ -25,6 +25,45 @@
 - 不做内容生产（属于 `packages/content`）
 - 不包含“单机演示/热座”路径，见 [docs/prototype/README.md](../../docs/prototype/README.md)
 
+## 对外 API
+
+```ts
+createInitialState(roomId, content)        // 建局
+joinSeat(state, role, now)                  // 入座（now 由调用方传入）
+reduce(state, action, ctx)                  // ctx = { now, content }
+projectRoleView(state, role, content, { seq, presence })  // 产出 RoleView（含 viewHash）
+computeScore(state, content)                // 由状态重算分数
+appendStoredEvent(log, event, action, ts)   // 追加事件并算链式哈希
+replay(log, initialState, ctx)              // 重放 + 逐条校验哈希
+```
+
+## 事件语义（服务端需要知道的两点）
+
+- `comm.spoken` 由引擎产出时 `from` 固定为 `"self"`；服务端广播给另一位玩家时改为 `"peer"`。
+  事件里**不带**对方动作原文以外的任何信息。
+- `room.seatChanged` 只带 `ready`；`online` 由服务端按连接状态补齐。
+
+## 计分
+
+五个维度都在 0~100，`total` 取五者均值后四舍五入。全部由状态（即事件流）重算，不存中间分数。
+
+| 维度 | 计算 |
+| --- | --- |
+| `informationSharing` | 用「约束类」语句卡次数 ÷ 段落数 × 100 |
+| `questioning` | 用「提问类」语句卡次数 ÷ 段落数 × 100 |
+| `confirmation` | 用「复述类」语句卡次数 ÷ 段落数 × 100 |
+| `constraintClarity` | 提交后与正确解一致的段落数 ÷ 段落数 × 100 |
+| `pacing` | `100 - max(0, 发言次数 - 段落数) × 10`，下限 0 |
+
+刻意**不**把「是否获胜」放进分数：赢不赢取决于信息是否说清，而不是反过来。
+
 ## 状态
 
-首提**无 `package.json`**，仅占位。W1 从“状态机 + 计分重算”两条纯函数开始。
+W1-2 已实现状态机、判定、投影、计分与回放，20+ 个单测覆盖：
+
+- 生命周期（created → ready → playing → settled / closed）
+- 回合耗尽、错段、未填满三种失败原因
+- 投影隔离（对方线索文本与线索 id 均不出现在本方投影里）与 `viewHash` 可重算
+- 回放确定性：同一事件流两次重放状态相同；篡改任一 payload 会被链式哈希定位
+- 纯函数约束的静态扫描（禁 `node:`、禁 `Date.now`/`Math.random`、禁依赖 content）
+

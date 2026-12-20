@@ -70,6 +70,9 @@
 | `view.patch` | 投影更新 | `view: RoleView`（整份投影，客户端直接替换） | 每次状态变更 |
 | `error` | 出错 | `code`、`message`、`actionId?` | 任意 |
 
+`bridge.settled.reasonCode` 只有四个取值：`ALL_SEGMENTS_MATCH`、`SEGMENT_MISMATCH`、
+`TURNS_EXHAUSTED`、`INCOMPLETE_BRIDGE`。
+
 规则：
 
 - **只下发投影**：事件中的任何字段都不得包含对方私有线索或隐藏判定字段。
@@ -78,6 +81,8 @@
 - **整份投影**：`view.sync` 与 `view.patch` 都下发完整 `RoleView`，客户端一律整份替换。
   投影体积在阶段一是可接受的；将来若需字段级增量，必须升协议版本（信封 `v`）并保留整份兜底。
 - **`seq` 与 `viewHash` 在投影内**：不再在事件 `payload` 顶层重复，避免两处不一致。
+- **`from` 按接收者改写**：引擎产出 `comm.spoken` 时 `from` 为 `"self"`，服务端发给另一位玩家时改为 `"peer"`。
+- **`debrief.ack` 不改变权威状态**：它只是「已读」标记，因此不落事件、不参与回放。
 
 ---
 
