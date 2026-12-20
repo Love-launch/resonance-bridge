@@ -58,7 +58,8 @@ pnpm dev:web      # 客户端（默认连同源 /ws，VITE_WS_URL 可覆盖）
 
 包结构：`packages/{protocol,engine,content,testkit}`、`apps/{server,web}`、`services/ai`。
 架构与协议基线见 [docs/architecture.md](docs/architecture.md) 与 [docs/protocol.md](docs/protocol.md)。
-部署边界（只支持单实例）与免费临时预览步骤（本地脚本 + cloudflared）见 [docs/deployment.md](docs/deployment.md)。
+部署边界（只支持单实例）与免费临时预览步骤（本地脚本 + cloudflared）见 [docs/deployment.md](docs/deployment.md)；
+设计与取舍记录见 [docs/decisions/](docs/decisions/)（沟通模式、限流与 TTL、混合沟通、AI 陪练入口）。
 
 ## 贡献
 
