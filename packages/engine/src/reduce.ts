@@ -274,6 +274,15 @@ function applySubmit(
   if (!state.seats[action.actor]) return fail("E_FORBIDDEN", "该座位尚未加入房间");
   if (state.phase !== "playing") return fail("E_PHASE", "当前阶段不能提交桥梁");
 
+  // 提交的每一项都必须落在该段自己的可选走法里：非法值不能被当成「选错了」拿去结算
+  for (const item of action.segments) {
+    const segment = content.bridge.segments.find((candidate) => candidate.index === item.index);
+    if (!segment) return fail("E_NOT_FOUND", `段落不存在：${item.index}`);
+    if (!segment.choices.includes(item.choice)) {
+      return fail("E_SCHEMA", `第 ${item.index} 段没有这个走法：${item.choice}`);
+    }
+  }
+
   const submitted = new Map(action.segments.map((item) => [item.index, item.choice]));
   const solution = solutionOf(content);
   if (!solution.ok) return fail("E_CONTENT_UNAVAILABLE", solution.message);

@@ -42,11 +42,13 @@
 | `session.resume` | 断线重连 | `credential`（`rb_sess_` 前缀）、`lastSeq` | — | `playing` |
 | `comm.speak` | 受限发言 | `mode`（`"card"` \| `"text"`）；**`card` 只带 `cardId`，`text` 只带 `text`，两者互斥** | `actionId` | `playing` |
 | `bridge.assign` | 指定某段走法 | `segment`（1..6）、`choice` | `actionId` | `playing` |
-| `bridge.submit` | 提交桥梁 | `segments[6]` | `actionId` | `playing` |
+| `bridge.submit` | 提交桥梁 | `segments[6]`；每项 `choice` 必须属于该段 `choices` | `actionId` | `playing` |
 | `debrief.ack` | 标记复盘已读 | — | `actionId` | `settled` |
 
 通用规则：
 
+- **取值合法**：`bridge.submit` 的每一项 `choice` 必须落在该段 `segment.choices` 内，
+  未知段落 → `E_NOT_FOUND`，非法走法 → `E_SCHEMA`；非法值不会被当成「选错了」拿去结算。
 - **幂等**：同一 `actionId` 只应用一次，重复提交返回同一结果事件，不重复写日志。
 - **权限**：动作必须来自该房间对应座位的凭证持有者，否则 `E_FORBIDDEN`。
 - **阶段**：不在允许阶段 → `E_PHASE`。
