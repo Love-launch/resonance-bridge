@@ -120,7 +120,7 @@
 | `turn` | number | 当前回合 |
 | `turnsLeft` | number | 剩余回合 |
 | `myClues` | array | **仅本方**线索，字段：`id`、`text`、`requiresEvidence`、可选 `constraint{segment, choice}` |
-| `publicSegments` | array | 六段公开进度：`index`、`choice`（未指定为 `null`）、`status`（`"pending"` \| `"confirmed"`） |
+| `publicSegments` | array | 六段公开进度：`index`、`choice`（未指定为 `null`）、`status`（`"pending"` \| `"confirmed"`）、`choices`（该段可选走法） |
 | `peerStatus` | object | `online`、`ready`；**不含**对方线索 |
 | `actions` | array | 当前可执行动作白名单 |
 | `statementCards` | array | 可用语句卡：`id`、`kind`（`question` \| `constraint` \| `ack`）、`text`、可选 `segments` |
@@ -129,6 +129,9 @@
 | `viewHash` | string | 该投影规范化 JSON 的 SHA-256 |
 
 `labels.aiSimulated` 存在即代表界面必须展示该标识；客户端**不得**提供隐藏开关。
+
+`publicSegments[].choices` 是段落的可选走法，属于**公开信息**（玩家本就要讨论每段用哪种材料）：
+线索只说明「哪个才是对的」，因此它仍只出现在本方 `myClues` 里，不会随 `choices` 泄漏。
 
 实现位置：`packages/protocol`（Zod schema + CFJ + 双哈希），本表与实现必须同步；
 `viewHash` 由服务端在产出投影时计算，客户端收到后重算校验。

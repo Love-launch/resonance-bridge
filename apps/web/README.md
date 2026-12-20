@@ -26,14 +26,19 @@ React 19 + TypeScript + Vite 的浏览器客户端。
 
 ## 状态
 
-W1-5 已落地**只读房间页**：
+W2-2 已按 `RoleView.actions` 白名单开放玩法动作：
 
 | 能力 | 位置 |
 | --- | --- |
 | WebSocket 连接与动作发送 | `src/useRoom.ts`（`VITE_WS_URL` 可覆盖默认 `ws://localhost:8787/ws`） |
 | 消息归约 + `viewHash` 校验 | `src/roomState.ts`（哈希不一致时界面明确告警，不静默渲染） |
-| 界面 | `src/App.tsx`：创建/加入房间、本方线索、公开桥段、语句卡、状态与合规标签 |
-| 构建 | Vite（`pnpm --filter @rb/web build` → `dist/`，约 320 KB / gzip 98 KB） |
+| 界面 | `src/App.tsx`：房间入口、本方线索、公开桥段、语句卡发言、指定段落、提交桥梁、复盘已读 |
+| 单测 | `test/roomState.test.ts`（归约与哈希校验） |
+| 双浏览器端到端 | `e2e/dual-browser.spec.ts`（`pnpm --filter @rb/web test:e2e`） |
 
-**只读**：玩法动作按钮未开放（界面上明确写「W1 只读」），避免出现「能点但服务端还不支持」的假象。
-下一步（W1 之后）按 `RoleView.actions` 白名单逐步开放语句卡与提交流程。
+按钮只按投影里的 `actions` 开放：不在白名单的动作直接禁用，不做本地推算，也不存在「能点但服务端不支持」的路径。
+
+端到端会起两个真实进程（`apps/server` 内存存储 + Vite dev），用两个浏览器上下文各连一条 WebSocket。
+本机只有系统 Chrome 时：`PLAYWRIGHT_CHROMIUM_PATH=/opt/google/chrome/chrome PLAYWRIGHT_NO_SANDBOX=1 pnpm --filter @rb/web test:e2e`。
+该用例暂不进 CI：按架构 §13 放在阶段四（W3）接入。
+

@@ -108,6 +108,15 @@ input {
   font-size: 14px;
 }
 
+select {
+  background: #0d1620;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 7px 9px;
+  font-size: 13px;
+}
+
 button {
   background: var(--accent);
   color: #07201c;
@@ -130,6 +139,98 @@ button.link {
   padding: 0 4px;
   font-weight: 500;
   text-decoration: underline;
+}
+
+button.secondary {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+button.small {
+  padding: 5px 10px;
+  font-size: 12px;
+  flex: none;
+}
+
+.actions-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.assign {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.assign li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.assign .index {
+  color: var(--muted);
+  min-width: 68px;
+}
+
+.transcript {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.transcript li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  border-left: 3px solid var(--line);
+  padding-left: 10px;
+}
+
+.who {
+  font-size: 12px;
+  flex: none;
+  border-radius: 999px;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.who.peer {
+  border-color: #5b8def;
+  color: #9dbcf7;
+}
+
+.who.self {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.debrief ul {
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.debrief p {
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+
+.card-text {
+  flex: 1;
 }
 
 .meta {

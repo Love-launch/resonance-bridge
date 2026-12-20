@@ -32,6 +32,7 @@ function segments(choiceOf: (index: number) => string | null): Segment[] {
     index,
     choice: choiceOf(index),
     status: "pending" as const,
+    choices: ["stone", "sand"],
   }));
 }
 

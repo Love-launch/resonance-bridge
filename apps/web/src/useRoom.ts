@@ -12,16 +12,34 @@ export function serverUrl(): string {
   return configured && configured.length > 0 ? configured : DEFAULT_URL;
 }
 
+export interface SegmentChoice {
+  index: number;
+  choice: string;
+}
+
 export interface UseRoom {
   state: RoomState;
   connect: () => void;
   createRoom: (contentId: string, displayName: string) => void;
   joinRoom: (code: string, displayName: string) => void;
+  setReady: (ready: boolean) => void;
+  startRoom: () => void;
+  speakCard: (cardId: string) => void;
+  assignSegment: (segment: number, choice: string) => void;
+  submitBridge: (segments: SegmentChoice[]) => void;
+  ackDebrief: () => void;
+  leaveRoom: () => void;
 }
 
 export function useRoom(url: string = serverUrl()): UseRoom {
   const [state, setState] = useState<RoomState>(initialState);
   const socketRef = useRef<WebSocket | null>(null);
+  // 动作回调要读最新 roomId，但不应因每次投影更新而重建
+  const roomIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    roomIdRef.current = state.roomId;
+  }, [state.roomId]);
 
   const connect = useCallback(() => {
     socketRef.current?.close();
@@ -57,31 +75,77 @@ export function useRoom(url: string = serverUrl()): UseRoom {
     socket.send(JSON.stringify(message));
   }, []);
 
-  const envelope = useCallback(
-    (type: string, payload: Record<string, unknown>, roomId?: string) => ({
-      v: PROTOCOL_VERSION,
-      type,
-      id: ulid(),
-      ts: Date.now(),
-      ...(roomId ? { roomId } : {}),
-      payload,
-    }),
-    [],
+  const dispatch = useCallback(
+    (type: string, payload: Record<string, unknown>, prefix: string) => {
+      const roomId = roomIdRef.current;
+      send({
+        v: PROTOCOL_VERSION,
+        type,
+        id: ulid(),
+        ts: Date.now(),
+        ...(roomId ? { roomId } : {}),
+        payload: { actionId: actionId(prefix), ...payload },
+      });
+    },
+    [send],
   );
 
   const createRoom = useCallback(
     (contentId: string, displayName: string) => {
-      send(envelope("room.create", { actionId: actionId("create"), contentId, displayName }));
+      send({
+        v: PROTOCOL_VERSION,
+        type: "room.create",
+        id: ulid(),
+        ts: Date.now(),
+        payload: { actionId: actionId("create"), contentId, displayName },
+      });
     },
-    [envelope, send],
+    [send],
   );
 
   const joinRoom = useCallback(
     (code: string, displayName: string) => {
-      send(envelope("room.join", { actionId: actionId("join"), code: code.toUpperCase(), displayName }));
+      // 加入方不会收到 room.created；房间码就是自己输入的这串，本地先记住
+      setState((previous) => ({ ...previous, code: code.toUpperCase() }));
+      send({
+        v: PROTOCOL_VERSION,
+        type: "room.join",
+        id: ulid(),
+        ts: Date.now(),
+        payload: { actionId: actionId("join"), code: code.toUpperCase(), displayName },
+      });
     },
-    [envelope, send],
+    [send],
   );
 
-  return { state, connect, createRoom, joinRoom };
+  const setReady = useCallback((ready: boolean) => dispatch("room.ready", { ready }, "ready"), [dispatch]);
+  const startRoom = useCallback(() => dispatch("room.start", {}, "start"), [dispatch]);
+  const speakCard = useCallback(
+    (cardId: string) => dispatch("comm.speak", { mode: "card", cardId }, "speak"),
+    [dispatch],
+  );
+  const assignSegment = useCallback(
+    (segment: number, choice: string) => dispatch("bridge.assign", { segment, choice }, "assign"),
+    [dispatch],
+  );
+  const submitBridge = useCallback(
+    (segments: SegmentChoice[]) => dispatch("bridge.submit", { segments }, "submit"),
+    [dispatch],
+  );
+  const ackDebrief = useCallback(() => dispatch("debrief.ack", {}, "ack"), [dispatch]);
+  const leaveRoom = useCallback(() => dispatch("room.leave", {}, "leave"), [dispatch]);
+
+  return {
+    state,
+    connect,
+    createRoom,
+    joinRoom,
+    setReady,
+    startRoom,
+    speakCard,
+    assignSegment,
+    submitBridge,
+    ackDebrief,
+    leaveRoom,
+  };
 }
