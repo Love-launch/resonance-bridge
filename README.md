@@ -52,7 +52,8 @@ pnpm dev:web      # 客户端（VITE_WS_URL 见 apps/web）
 本机只有系统 Chrome 时的用法见 [apps/web/README.md](apps/web/README.md)。
 
 包结构：`packages/{protocol,engine,content,testkit}`、`apps/{server,web}`、`services/ai`。
-架构与协议基线见 [docs/architecture.md](docs/architecture.md) 与 [docs/protocol.md](docs/protocol.md)。
+架构与协议基线见 [docs/architecture.md](docs/architecture.md) 与 [docs/protocol.md](docs/protocol.md)，
+部署边界（只支持单实例）见 [docs/deployment.md](docs/deployment.md)。
 
 ## 贡献
 
