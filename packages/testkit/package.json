@@ -1,0 +1,26 @@
+{
+  "name": "@rb/testkit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "投影断言、泄漏扫描与确定性回放工具（仅测试与 CI 使用）",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@rb/engine": "workspace:*",
+    "@rb/protocol": "workspace:*"
+  }
+}

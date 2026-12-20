@@ -1,0 +1,20 @@
+{
+  "name": "@rb/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "共鸣之桥权威服务端：房间、事件日志、投影广播",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "start": "node dist/index.js",
+    "dev": "node --watch --experimental-strip-types src/index.ts"
+  },
+  "dependencies": {
+    "@rb/content": "workspace:*",
+    "@rb/engine": "workspace:*",
+    "@rb/protocol": "workspace:*"
+  }
+}
