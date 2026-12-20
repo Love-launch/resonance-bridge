@@ -307,13 +307,19 @@ export const serverEventSchema = z.discriminatedUnion("type", [
   z.strictObject({
     ...envelope,
     type: z.literal("comm.spoken"),
-    payload: z.strictObject({
-      from: z.enum(["self", "peer"]),
-      mode: z.enum(["card", "text"]),
-      cardId: z.string().min(2).max(32).optional(),
-      text: z.string().min(1).max(MAX_FREE_TEXT_CODE_POINTS).optional(),
-      turn: z.number().int().nonnegative(),
-    }),
+    payload: z
+      .strictObject({
+        from: z.enum(["self", "peer"]),
+        mode: z.enum(["card", "text"]),
+        cardId: z.string().min(2).max(32).optional(),
+        text: z.string().min(1).max(MAX_FREE_TEXT_CODE_POINTS).optional(),
+        turn: z.number().int().nonnegative(),
+      })
+      // 防御纵深：卡模式的发言事件不带 text。引擎已经只写卡片文案，
+      // 这里再挡一次——事件是下发给客户端的最终形态，不该存在「卡模式 + 文本」这种组合。
+      .refine((payload) => payload.mode !== "card" || payload.text === undefined, {
+        message: "card 模式的发言事件不得携带 text",
+      }),
   }),
   z.strictObject({
     ...envelope,

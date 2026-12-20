@@ -219,4 +219,28 @@ describe("服务端事件", () => {
       }).ok,
     ).toBe(false);
   });
+
+  // 防御纵深（W6-2）：客户端侧已禁止卡模式带 text，事件这一层再挡一次。
+  it("card 模式的 comm.spoken 事件携带 text 被拒；text 模式不带 text 也照旧被拒", () => {
+    const cardWithText = parseServerMessage({
+      ...envelope,
+      type: "comm.spoken",
+      payload: { from: "self", mode: "card", cardId: "card-ask-1", text: "夹带的自由文本", turn: 1 },
+    });
+    expect(cardWithText.ok).toBe(false);
+
+    const cardOnly = parseServerMessage({
+      ...envelope,
+      type: "comm.spoken",
+      payload: { from: "peer", mode: "card", cardId: "card-ask-1", turn: 1 },
+    });
+    expect(cardOnly.ok).toBe(true);
+
+    const textOnly = parseServerMessage({
+      ...envelope,
+      type: "comm.spoken",
+      payload: { from: "self", mode: "text", text: "我这边第一段是石料", turn: 1 },
+    });
+    expect(textOnly.ok).toBe(true);
+  });
 });
