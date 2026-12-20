@@ -36,7 +36,7 @@ describe("客户端动作", () => {
     if (!result.ok) expect(result.code).toBe("E_UNSUPPORTED_TYPE");
   });
 
-  it("card 模式缺 cardId 被拒；text 超 40 字被拒", () => {
+  it("card 模式缺 cardId 被拒；text 超 48 字被拒", () => {
     const noCard = parseClientMessage({
       ...envelope,
       type: "comm.speak",
@@ -47,16 +47,25 @@ describe("客户端动作", () => {
     const tooLong = parseClientMessage({
       ...envelope,
       type: "comm.speak",
-      payload: { actionId: "act-0003-x", mode: "text", text: "字".repeat(41) },
+      payload: { actionId: "act-0003-x", mode: "text", text: "字".repeat(49) },
     });
     expect(tooLong.ok).toBe(false);
 
     const ok = parseClientMessage({
       ...envelope,
       type: "comm.speak",
-      payload: { actionId: "act-0004-x", mode: "text", text: "字".repeat(40) },
+      payload: { actionId: "act-0004-x", mode: "text", text: "字".repeat(48) },
     });
     expect(ok.ok).toBe(true);
+  });
+
+  it("room.create 可带房间级 freeText 开关", () => {
+    const result = parseClientMessage({
+      ...envelope,
+      type: "room.create",
+      payload: { actionId: "act-0005-x", contentId: "bridge-01", displayName: "玩家A", freeText: true },
+    });
+    expect(result.ok).toBe(true);
   });
 
   it("bridge.submit 的六个段落不得重复", () => {

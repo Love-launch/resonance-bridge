@@ -31,7 +31,7 @@ function errorCount(events: ServerEvent[]): number {
 function playingRoom(server: GameServer) {
   const a = recorder("conn-a");
   const b = recorder("conn-b");
-  server.handle(a, envelope("room.create", { actionId: "act-create-1", contentId: "bridge-01", displayName: "玩家A" }));
+  server.handle(a, envelope("room.create", { actionId: "act-create-1", contentId: "bridge-01", displayName: "玩家A", freeText: true }));
   const created = a.events[0]?.payload as { code: string; roomId: string };
   server.handle(b, envelope("room.join", { actionId: "act-join-1", code: created.code, displayName: "玩家B" }));
 

@@ -20,6 +20,8 @@ export const ERROR_CODES = [
   "E_PHASE",
   "E_CONFLICT",
   "E_TEXT_TOO_LONG",
+  "E_TEXT_DISABLED",
+  "E_TEXT_REJECTED",
   "E_TOO_LARGE",
   "E_CONTENT_UNAVAILABLE",
   "E_RATE_LIMITED",
@@ -41,6 +43,9 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   E_PHASE: "当前阶段不允许该操作",
   E_CONFLICT: "该段落已被指定，以服务端进度为准",
   E_TEXT_TOO_LONG: "发言超出字数限制",
+  E_TEXT_DISABLED: "这个房间没有开启自由文本，请用语句卡发言",
+  // 审核拦截一律中性表述：不指责玩家、不解释命中了哪条规则、不公开规则细节
+  E_TEXT_REJECTED: "这条内容没有通过发送前检查，换一种说法再试",
   E_TOO_LARGE: "消息体积超出上限",
   E_CONTENT_UNAVAILABLE: "指定内容不存在或未通过校验",
   E_RATE_LIMITED: "发言过于频繁，请稍后再试",
@@ -80,7 +85,7 @@ export const EVENT_TYPES = [
 export type EventType = (typeof EVENT_TYPES)[number];
 
 /** 一条自由文本的上限（按 Unicode 码点计，见 docs/protocol.md §2）。 */
-export const MAX_FREE_TEXT_CODE_POINTS = 40;
+export const MAX_FREE_TEXT_CODE_POINTS = 48;
 
 /**
  * 单帧消息体积上限（字节）。最长的一帧是 `bridge.submit`，远小于此值；

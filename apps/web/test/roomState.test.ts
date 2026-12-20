@@ -9,6 +9,7 @@ function makeView(overrides: Partial<RoleView> = {}): RoleView {
     role: "a",
     scene: { id: "bridge-01", title: "涨水的河" },
     phase: "playing",
+    freeTextEnabled: false,
     turn: 1,
     turnsLeft: 9,
     myClues: [{ id: "clue-a-1", text: "第一段只有石料能承重", requiresEvidence: false }],

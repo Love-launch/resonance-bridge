@@ -153,6 +153,36 @@ button.scene.selected {
   line-height: 1.6;
 }
 
+/* 建房表单里的勾选项：整行可点，标签与开关同一行 */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.check input {
+  width: auto;
+  accent-color: var(--accent);
+}
+
+.text-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.text-row input {
+  flex: 1;
+}
+
+.text-row .muted {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .form {
   display: flex;
   flex-direction: column;

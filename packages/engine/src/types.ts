@@ -81,6 +81,8 @@ export interface Settlement {
 export interface GameState {
   roomId: string;
   contentId: string;
+  /** 房间级开关：开启后双方都能发 ≤48 字自由文本（D5=C 混合沟通）。 */
+  freeTextEnabled: boolean;
   phase: Phase;
   turn: number;
   turnsLeft: number;
@@ -112,4 +114,15 @@ export interface EngineEvent {
 
 export type ReduceResult =
   | { ok: true; state: GameState; events: EngineEvent[] }
-  | { ok: false; code: "E_PHASE" | "E_FORBIDDEN" | "E_NOT_FOUND" | "E_SCHEMA" | "E_CONFLICT" | "E_CONTENT_UNAVAILABLE"; message: string };
+  | {
+      ok: false;
+      code:
+        | "E_PHASE"
+        | "E_FORBIDDEN"
+        | "E_NOT_FOUND"
+        | "E_SCHEMA"
+        | "E_CONFLICT"
+        | "E_CONTENT_UNAVAILABLE"
+        | "E_TEXT_DISABLED";
+      message: string;
+    };

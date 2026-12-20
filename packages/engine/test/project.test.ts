@@ -50,6 +50,8 @@ describe("投影", () => {
     expect(view.seq).toBe(7);
     expect(view.peerStatus).toEqual({ online: false, ready: true });
     expect(view.labels.aiSimulated).toBe("AI 模拟，非真人");
+    // 默认房间不开启自由文本：投影里必须如实反映，界面才能只开放语句卡
+    expect(view.freeTextEnabled).toBe(false);
   });
 
   it("同一状态与同一 seq 的投影稳定（哈希相同），seq 变化则哈希变化", () => {

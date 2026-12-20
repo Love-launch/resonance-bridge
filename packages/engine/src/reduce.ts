@@ -28,10 +28,20 @@ function ok(state: GameState, events: EngineEvent[] = []): ReduceResult {
   return { ok: true, state, events };
 }
 
-export function createInitialState(roomId: string, content: EngineContent): GameState {
+export interface InitialStateOptions {
+  /** 是否开启自由文本；默认关闭，只用语句卡（D5=C：房间级开关）。 */
+  freeText?: boolean;
+}
+
+export function createInitialState(
+  roomId: string,
+  content: EngineContent,
+  options: InitialStateOptions = {},
+): GameState {
   return {
     roomId,
     contentId: content.id,
+    freeTextEnabled: options.freeText === true,
     phase: "created",
     turn: 0,
     turnsLeft: content.turns ?? DEFAULT_TURNS,
@@ -180,6 +190,7 @@ function applySpeak(
       return fail("E_SCHEMA", "语句卡不存在");
     }
   } else {
+    if (!state.freeTextEnabled) return fail("E_TEXT_DISABLED", "这个房间没有开启自由文本");
     const text = action.text ?? "";
     if (text.length === 0 || Array.from(text).length > MAX_FREE_TEXT_CODE_POINTS) {
       return fail("E_SCHEMA", `自由文本需在 1~${MAX_FREE_TEXT_CODE_POINTS} 字之间`);
