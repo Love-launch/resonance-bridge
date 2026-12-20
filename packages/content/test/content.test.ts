@@ -53,6 +53,65 @@ describe("内容校验", () => {
     expect(result.ok).toBe(false);
     expect(result.errors.join(" ")).toContain("不在段落 1 的可选项内");
   });
+
+  it("一方独揽超过一半线索时被拒（≥3 段必须依赖对方）", () => {
+    const document = structuredClone(bundled());
+    // 把 b 的第四条挪给 a：a 持有 1/2/3/4 段，b 只剩 5/6 段可解
+    const stolen = document.roles.b.clues[0];
+    const segment = stolen?.constraint?.segment;
+    const choice = stolen?.constraint?.choice;
+    if (!stolen || segment === undefined || !choice) throw new Error("fixture 缺少约束");
+    document.roles.b.clues[0] = { id: stolen.id, text: stolen.text } as never;
+    document.roles.a.clues.push({ id: "clue-a-extra", text: "第四段换到我这边说明", constraint: { segment, choice } });
+
+    const result = validateDocument(document);
+    expect(result.ok).toBe(false);
+    expect(result.errors.join(" ")).toContain("角色 a 只有 2 段依赖对方线索");
+  });
+});
+
+describe("首发五个场景", () => {
+  const ids = ["bridge-01", "bridge-02", "bridge-03", "bridge-04", "bridge-05"];
+
+  it("五个场景都在目录里且各自通过校验", () => {
+    expect(listContentIds()).toEqual(ids);
+    for (const id of ids) {
+      const result = loadContent(id);
+      expect(result.ok, `${id}: ${result.ok ? "" : result.errors.join("; ")}`).toBe(true);
+    }
+  });
+
+  it("每个场景两侧都至少有 3 段必须靠对方线索才能确定", () => {
+    for (const id of ids) {
+      const loaded = loadContent(id);
+      expect(loaded.ok).toBe(true);
+      if (!loaded.ok) continue;
+      const { document } = loaded.value;
+
+      for (const role of ["a", "b"] as const) {
+        const mine = new Set(
+          document.roles[role].clues.flatMap((clue) => (clue.constraint ? [clue.constraint.segment] : [])),
+        );
+        const needed = document.bridge.segments.filter((segment) => !mine.has(segment.index)).length;
+        expect(needed, `${id} 角色 ${role}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it("六个段落都被覆盖，两侧线索不重叠", () => {
+    for (const id of ids) {
+      const loaded = loadContent(id);
+      if (!loaded.ok) throw new Error(`${id}: ${loaded.errors.join("; ")}`);
+      const { document } = loaded.value;
+      const covered = new Set<number>();
+      for (const role of ["a", "b"] as const) {
+        for (const clue of document.roles[role].clues) {
+          if (clue.constraint) covered.add(clue.constraint.segment);
+        }
+      }
+      expect([...covered].sort(), `${id} 覆盖段`).toEqual([1, 2, 3, 4, 5, 6]);
+    }
+  });
 });
 
 describe("加载与结构映射", () => {

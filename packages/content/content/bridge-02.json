@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "2020-12",
+  "contentVersion": "1.0.0",
+  "id": "bridge-02",
+  "title": "夜里的渡口",
+  "simulated": true,
+  "audience": "general-adult",
+  "meta": {
+    "language": "zh-CN",
+    "estimatedMinutes": 12,
+    "turns": 10,
+    "notice": "本场景为模拟推演，用于练习沟通方式，不是心理咨询，也不用于任何评估或诊断。",
+    "tags": ["communication", "cooperation", "night"]
+  },
+  "roles": {
+    "a": {
+      "roleLabel": "岸上一侧",
+      "clues": [
+        {
+          "id": "clue-a-1",
+          "text": "第一段要压在实心的东西上，不能是散的",
+          "constraint": { "segment": 1, "choice": "stone" }
+        },
+        {
+          "id": "clue-a-2",
+          "text": "第三段要浮起来，且能自己立住",
+          "requiresEvidence": true,
+          "constraint": { "segment": 3, "choice": "barrel" }
+        },
+        {
+          "id": "clue-a-3",
+          "text": "第五段要一整块平铺，走上去不晃",
+          "constraint": { "segment": 5, "choice": "plank" }
+        }
+      ]
+    },
+    "b": {
+      "roleLabel": "船上位置",
+      "clues": [
+        {
+          "id": "clue-b-1",
+          "text": "第二段要能顺着水势弯曲，不能是硬的",
+          "constraint": { "segment": 2, "choice": "rope" }
+        },
+        {
+          "id": "clue-b-2",
+          "text": "第四段要能反复收放，一环扣一环",
+          "constraint": { "segment": 4, "choice": "chain" }
+        },
+        {
+          "id": "clue-b-3",
+          "text": "第六段要挂一盏会亮的东西",
+          "requiresEvidence": true,
+          "constraint": { "segment": 6, "choice": "lamp" }
+        }
+      ]
+    }
+  },
+  "statementCards": [
+    { "id": "card-ask-open", "kind": "question", "text": "你那边看到什么？" },
+    { "id": "card-ask-clue", "kind": "question", "text": "这一段你那有线索吗？" },
+    { "id": "card-ask-order", "kind": "question", "text": "从哪一头先开始？" },
+    { "id": "card-say-1", "kind": "constraint", "text": "我这边第一段要压实的" },
+    { "id": "card-say-2", "kind": "constraint", "text": "第三段要能浮、能立住" },
+    { "id": "card-say-3", "kind": "constraint", "text": "第五段要一整块平铺" },
+    { "id": "card-echo-1", "kind": "ack", "text": "复述：第四段能收放，对吗？" },
+    { "id": "card-echo-2", "kind": "ack", "text": "我确认一下：第六段要亮" }
+  ],
+  "bridge": {
+    "segmentCount": 6,
+    "segments": [
+      { "index": 1, "choices": ["stone", "sand"] },
+      { "index": 2, "choices": ["rope", "beam"] },
+      { "index": 3, "choices": ["barrel", "plank"] },
+      { "index": 4, "choices": ["chain", "steel"] },
+      { "index": 5, "choices": ["plank", "brick"] },
+      { "index": 6, "choices": ["lamp", "brick"] }
+    ]
+  },
+  "debrief": {
+    "prompt": "回看你们刚才的沟通方式，不评价自己，只描述发生了什么。",
+    "observations": [
+      { "dimension": "questioning", "text": "先问哪一头开始，比两个人各说各的线索更省回合" },
+      { "dimension": "information-sharing", "text": "把「要能浮起来」说成结构要求，对方更容易接住" },
+      { "dimension": "confirmation", "text": "复述一次能收放的那段，能提前发现理解偏差" }
+    ]
+  }
+}

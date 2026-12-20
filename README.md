@@ -26,7 +26,7 @@
 | 客户端 | React 19 + TypeScript + Vite（`apps/web`） |
 | 服务端 | Node 22 + TypeScript，权威状态 + WebSocket（`apps/server`） |
 | 共享内核 | `packages/engine`（纯函数，事件溯源）、`packages/protocol`（Zod schema） |
-| 内容 | `packages/content`（JSON，带 `SIMULATED` 标记与校验） |
+| 内容 | `packages/content`（JSON，首发 5 个场景，带 `SIMULATED` 标记与校验） |
 | AI 陪练 | `services/ai`（服务端侧，只读角色投影，看不到对方线索） |
 | 存储 | SQLite（单机），可用 SQLite 复制做备份 |
 

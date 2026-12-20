@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "2020-12",
+  "contentVersion": "1.0.0",
+  "id": "bridge-04",
+  "title": "山谷的风",
+  "simulated": true,
+  "audience": "general-adult",
+  "meta": {
+    "language": "zh-CN",
+    "estimatedMinutes": 18,
+    "turns": 12,
+    "notice": "本场景为模拟推演，用于练习沟通方式，不是心理咨询，也不用于任何评估或诊断。",
+    "tags": ["communication", "cooperation", "risk"]
+  },
+  "roles": {
+    "a": {
+      "roleLabel": "谷口一侧",
+      "clues": [
+        {
+          "id": "clue-a-1",
+          "text": "第一段要钉进不会松动的东西里",
+          "constraint": { "segment": 1, "choice": "rock" }
+        },
+        {
+          "id": "clue-a-2",
+          "text": "第三段要能站人，四面都得有边",
+          "constraint": { "segment": 3, "choice": "basket" }
+        },
+        {
+          "id": "clue-a-3",
+          "text": "第五段要铺得平，脚下不能绊",
+          "requiresEvidence": true,
+          "constraint": { "segment": 5, "choice": "plank" }
+        }
+      ]
+    },
+    "b": {
+      "roleLabel": "谷底一侧",
+      "clues": [
+        {
+          "id": "clue-b-1",
+          "text": "第二段要绷直，受得住来回的力",
+          "constraint": { "segment": 2, "choice": "chain" }
+        },
+        {
+          "id": "clue-b-2",
+          "text": "第四段要把晃动吃掉，不能传下去",
+          "constraint": { "segment": 4, "choice": "rubber" }
+        },
+        {
+          "id": "clue-b-3",
+          "text": "第六段要能透风，又不让人掉下去",
+          "requiresEvidence": true,
+          "constraint": { "segment": 6, "choice": "mesh" }
+        }
+      ]
+    }
+  },
+  "statementCards": [
+    { "id": "card-ask-open", "kind": "question", "text": "你那边看到什么？" },
+    { "id": "card-ask-clue", "kind": "question", "text": "这一段你那有线索吗？" },
+    { "id": "card-ask-risk", "kind": "question", "text": "哪一段最容易出问题？" },
+    { "id": "card-say-1", "kind": "constraint", "text": "我这边第一段要钉牢" },
+    { "id": "card-say-2", "kind": "constraint", "text": "第三段要能站人、有边" },
+    { "id": "card-say-3", "kind": "constraint", "text": "第五段要铺平、不绊脚" },
+    { "id": "card-echo-1", "kind": "ack", "text": "复述：第二段要绷直，对吗？" },
+    { "id": "card-echo-2", "kind": "ack", "text": "我确认一下：第四段要吃掉晃动" }
+  ],
+  "bridge": {
+    "segmentCount": 6,
+    "segments": [
+      { "index": 1, "choices": ["rock", "sand"] },
+      { "index": 2, "choices": ["chain", "rope"] },
+      { "index": 3, "choices": ["basket", "barrel"] },
+      { "index": 4, "choices": ["rubber", "wood"] },
+      { "index": 5, "choices": ["plank", "brick"] },
+      { "index": 6, "choices": ["mesh", "glass"] }
+    ]
+  },
+  "debrief": {
+    "prompt": "回看你们刚才的沟通方式，不评价自己，只描述发生了什么。",
+    "observations": [
+      { "dimension": "information-sharing", "text": "先交换最不确定的那一段，比从第一段顺序念更快" },
+      { "dimension": "questioning", "text": "问「哪段最容易出问题」，会把隐含风险摆到桌面上" },
+      { "dimension": "pacing", "text": "回合紧张时先说结论、再补依据，比先讲理由更有效" }
+    ]
+  }
+}

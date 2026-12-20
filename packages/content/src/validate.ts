@@ -1,10 +1,12 @@
 /**
  * 内容校验：以 docs/content-schema.json 为唯一真源（Ajv 2020-12），
- * 再补三类 JSON Schema 表达不了的跨字段规则：
+ * 再补四类 JSON Schema 表达不了的跨字段规则：
  *
  * 1. 线索 id 全局唯一；
  * 2. 每个段落**恰好**被一条线索约束（多一条或漏一条都不行）；
- * 3. 线索文本不得同时出现在两名角色手里（否则隔离形同虚设）。
+ * 3. 线索文本不得同时出现在两名角色手里（否则隔离形同虚设）；
+ * 4. 每个角色至少有 `MIN_CROSS_ROLE_SEGMENTS` 段必须靠**对方**的线索才能确定，
+ *    保证「必须开口问」是结构决定的，而不是文案自觉。
  */
 
 import { Ajv2020 } from "ajv/dist/2020.js";
@@ -22,6 +24,14 @@ export interface ValidationResult {
   ok: boolean;
   errors: string[];
 }
+
+/**
+ * 每个角色至少有几段「必须靠对方线索才能确定」。
+ *
+ * 六段桥、两侧各三条线索时，这个值等于 3，也就是信息必须对半分：
+ * 任何一方都无法靠自己手里的线索走到终点。
+ */
+export const MIN_CROSS_ROLE_SEGMENTS = 3;
 
 export function validateDocument(document: unknown): ValidationResult {
   const errors: string[] = [];
@@ -44,6 +54,7 @@ function crossFieldErrors(document: ContentDocument): string[] {
   const seenIds = new Map<string, number>();
   const seenTexts = new Map<string, string>();
   const constrained = new Map<number, string>();
+  const holder = new Map<number, "a" | "b">();
 
   for (const role of ["a", "b"] as const) {
     for (const clue of document.roles[role].clues) {
@@ -71,6 +82,7 @@ function crossFieldErrors(document: ContentDocument): string[] {
         errors.push(`段落 ${clue.constraint.segment} 被多条线索约束：${previous} 与 ${clue.id}`);
       }
       constrained.set(clue.constraint.segment, clue.id);
+      holder.set(clue.constraint.segment, role);
     }
   }
 
@@ -78,5 +90,36 @@ function crossFieldErrors(document: ContentDocument): string[] {
     if (!constrained.has(segment.index)) errors.push(`段落 ${segment.index} 缺少线索约束`);
   }
 
+  errors.push(...crossRoleErrors(document, holder));
+
   return errors;
+}
+
+/** 校验「必须靠对方线索」的段数下限，避免一方独揽全部信息。 */
+function crossRoleErrors(document: ContentDocument, holder: Map<number, "a" | "b">): string[] {
+  const errors: string[] = [];
+  if (constrainedSegments(document) !== document.bridge.segments.length) return errors;
+
+  for (const role of ["a", "b"] as const) {
+    const needed = document.bridge.segments.filter((segment) => holder.get(segment.index) !== role).length;
+    if (needed < MIN_CROSS_ROLE_SEGMENTS) {
+      errors.push(
+        `角色 ${role} 只有 ${needed} 段依赖对方线索，要求至少 ${MIN_CROSS_ROLE_SEGMENTS} 段` +
+          `（场景 ${document.id}：信息必须对半分）`,
+      );
+    }
+  }
+
+  return errors;
+}
+
+/** 只数「恰好被一条线索覆盖」的段落；重复约束由上面的规则单独报错。 */
+function constrainedSegments(document: ContentDocument): number {
+  const indexes = new Set<number>();
+  for (const role of ["a", "b"] as const) {
+    for (const clue of document.roles[role].clues) {
+      if (clue.constraint) indexes.add(clue.constraint.segment);
+    }
+  }
+  return indexes.size;
 }

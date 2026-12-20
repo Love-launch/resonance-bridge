@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "2020-12",
+  "contentVersion": "1.0.0",
+  "id": "bridge-03",
+  "title": "老城的石阶",
+  "simulated": true,
+  "audience": "general-adult",
+  "meta": {
+    "language": "zh-CN",
+    "estimatedMinutes": 15,
+    "turns": 10,
+    "notice": "本场景为模拟推演，用于练习沟通方式，不是心理咨询，也不用于任何评估或诊断。",
+    "tags": ["communication", "cooperation"]
+  },
+  "roles": {
+    "a": {
+      "roleLabel": "坡上一侧",
+      "clues": [
+        {
+          "id": "clue-a-1",
+          "text": "第一段要能压住整座台阶的重量",
+          "constraint": { "segment": 1, "choice": "stone" }
+        },
+        {
+          "id": "clue-a-2",
+          "text": "第三段要一直握得住，不能有空隙",
+          "constraint": { "segment": 3, "choice": "steel" }
+        },
+        {
+          "id": "clue-a-3",
+          "text": "第五段要空心的，把水引走",
+          "requiresEvidence": true,
+          "constraint": { "segment": 5, "choice": "pipe" }
+        }
+      ]
+    },
+    "b": {
+      "roleLabel": "坡下一侧",
+      "clues": [
+        {
+          "id": "clue-b-1",
+          "text": "第二段要一块一块砌上去，能补",
+          "constraint": { "segment": 2, "choice": "brick" }
+        },
+        {
+          "id": "clue-b-2",
+          "text": "第四段在转角，得是能切出斜角的",
+          "constraint": { "segment": 4, "choice": "stone" }
+        },
+        {
+          "id": "clue-b-3",
+          "text": "第六段要挡风，又能看见下面",
+          "requiresEvidence": true,
+          "constraint": { "segment": 6, "choice": "glass" }
+        }
+      ]
+    }
+  },
+  "statementCards": [
+    { "id": "card-ask-open", "kind": "question", "text": "你那边看到什么？" },
+    { "id": "card-ask-clue", "kind": "question", "text": "这一段你有线索吗？" },
+    { "id": "card-ask-round", "kind": "question", "text": "我们按顺序一段段过？" },
+    { "id": "card-say-1", "kind": "constraint", "text": "我这边第一段要能被压住" },
+    { "id": "card-say-2", "kind": "constraint", "text": "第三段要握得住、不留缝" },
+    { "id": "card-say-3", "kind": "constraint", "text": "第五段要能排水" },
+    { "id": "card-echo-1", "kind": "ack", "text": "复述：第二段是砌上去的？" },
+    { "id": "card-echo-2", "kind": "ack", "text": "我确认一下：转角那段要能切角" }
+  ],
+  "bridge": {
+    "segmentCount": 6,
+    "segments": [
+      { "index": 1, "choices": ["stone", "wood"] },
+      { "index": 2, "choices": ["brick", "clay"] },
+      { "index": 3, "choices": ["steel", "bamboo"] },
+      { "index": 4, "choices": ["stone", "sand"] },
+      { "index": 5, "choices": ["pipe", "rope"] },
+      { "index": 6, "choices": ["glass", "wood"] }
+    ]
+  },
+  "debrief": {
+    "prompt": "回看你们刚才的沟通方式，不评价自己，只描述发生了什么。",
+    "observations": [
+      { "dimension": "pacing", "text": "一段一段确认，比一口气说完六段更容易发现漏项" },
+      { "dimension": "constraint-clarity", "text": "把「要能排水」说成用途，对方更容易联想到空心" },
+      { "dimension": "confirmation", "text": "转角那段复述一次，能避免两个人各按一半理解" }
+    ]
+  }
+}
