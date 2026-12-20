@@ -190,6 +190,23 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:server
 
+  # content 包的校验单测（跨角色线索、唯一解、文案红线）以前只靠 schema:content 兜，
+  # 单测本身没进 CI；W5-7 起与其它包同级。
+  test-content:
+    name: test:content
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:content
+
   test-web:
     name: test:web
     runs-on: ubuntu-latest
