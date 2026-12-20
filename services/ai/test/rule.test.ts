@@ -39,6 +39,7 @@ function segments(choiceOf: (index: number) => string | null): Segment[] {
 function makeView(overrides: Partial<ViewInput> = {}): RoleView {
   const base: ViewInput = {
     role: "a",
+    scene: { id: "bridge-01", title: "涨水的河" },
     phase: "playing",
     turn: 1,
     turnsLeft: 8,

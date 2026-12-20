@@ -19,6 +19,11 @@ export default defineConfig({
         ws: true,
         changeOrigin: true,
       },
+      /** 场景目录（只读公开元数据）：同源 `/content`，由这里转发给权威服务端。 */
+      "/content": {
+        target: "http://localhost:8787",
+        changeOrigin: true,
+      },
     },
   },
 });

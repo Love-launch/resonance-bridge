@@ -47,6 +47,11 @@ export interface ContentDocument {
   meta: {
     language: "zh-CN";
     estimatedMinutes: number;
+    /** 场景主题标签，显示在场景选择界面上。 */
+    theme: string;
+    difficulty: "入门" | "进阶" | "挑战";
+    /** 一句话简介；不得包含任何线索答案。 */
+    summary: string;
     turns?: number;
     notice: string;
     tags?: string[];

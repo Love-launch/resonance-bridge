@@ -8,6 +8,9 @@
   "meta": {
     "language": "zh-CN",
     "estimatedMinutes": 15,
+    "theme": "应急搭建",
+    "difficulty": "入门",
+    "summary": "河水上涨，两人各持一半材料条件，拼出能过人的六段桥。",
     "turns": 10,
     "notice": "本场景为模拟推演，用于练习沟通方式，不是心理咨询，也不用于任何评估或诊断。",
     "tags": ["communication", "cooperation"]

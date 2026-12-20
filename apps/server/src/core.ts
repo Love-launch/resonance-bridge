@@ -9,6 +9,7 @@
 import {
   PROTOCOL_VERSION,
   parseClientMessage,
+  type ContentSummary,
   type ErrorCode,
   type RoleView,
   type ServerEvent,
@@ -27,6 +28,7 @@ import {
   type StoredEvent,
 } from "@rb/engine";
 import { loadContent } from "@rb/content";
+import { listContentSummaries } from "./catalog.js";
 import { roomCode, ulid } from "./ids.js";
 import { DEFAULT_ACTION_RULE, DEFAULT_SPEAK_RULE, RateLimiter, type RateLimitRule } from "./rate.js";
 import { credentialsMatch, createCredential, hashCredential, newRoomId } from "./session.js";
@@ -58,6 +60,8 @@ export interface GameServerOptions {
   store?: EventStore;
   now?: () => number;
   contentProvider?: (id: string) => EngineContent;
+  /** 场景目录（只含公开元数据）；默认读 `packages/content/content/`。 */
+  contentCatalog?: () => readonly ContentSummary[];
   /** 房间空闲多久后回收；`0` 表示不回收（仅测试用）。 */
   roomTtlMs?: number;
   actionRule?: RateLimitRule;
@@ -78,6 +82,7 @@ export class GameServer {
   private readonly store: EventStore;
   private readonly now: () => number;
   private readonly contentProvider: (id: string) => EngineContent;
+  private readonly contentCatalog: () => readonly ContentSummary[];
   private readonly roomTtlMs: number;
   private readonly actionLimiter: RateLimiter;
   private readonly speakLimiter: RateLimiter;
@@ -86,6 +91,7 @@ export class GameServer {
     this.store = options.store ?? new MemoryStore();
     this.now = options.now ?? (() => Date.now());
     this.contentProvider = options.contentProvider ?? defaultContentProvider;
+    this.contentCatalog = options.contentCatalog ?? (() => listContentSummaries());
     this.roomTtlMs = options.roomTtlMs ?? DEFAULT_ROOM_TTL_MS;
     this.actionLimiter = new RateLimiter(options.actionRule ?? DEFAULT_ACTION_RULE);
     this.speakLimiter = new RateLimiter(options.speakRule ?? DEFAULT_SPEAK_RULE);
@@ -94,6 +100,11 @@ export class GameServer {
   /** 房间数，仅用于健康检查与测试。 */
   get roomCount(): number {
     return this.rooms.size;
+  }
+
+  /** 场景目录（公开元数据），供 `GET /content` 使用。 */
+  listContent(): readonly ContentSummary[] {
+    return this.contentCatalog();
   }
 
   handle(connection: Connection, raw: unknown): void {

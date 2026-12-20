@@ -38,6 +38,7 @@ test("两名玩家在两个浏览器里完成一局", async ({ browser }) => {
     await playerB.getByTestId("join-room").click();
     await expect(playerB.getByTestId("room-code")).toHaveText(code);
     await expect(playerB.getByTestId("phase")).toHaveText("等待对方加入");
+    await expect(playerA.getByTestId("room-scene")).toContainText("涨水的河");
     await expect(playerA.getByText("在线")).toBeVisible();
 
     // 3. 双方就绪 → A 开局

@@ -32,6 +32,27 @@ export function createHttpServer(server: GameServer) {
       response.end(JSON.stringify({ ok: true, rooms: server.roomCount }));
       return;
     }
+
+    // 场景目录：公开元数据，允许跨源读取（静态托管的前端要能直接拉）。
+    // 线索与房间状态都不在这里，跨源读到的最多是「有哪些场景」。
+    if (request.url === "/content" && (request.method === "GET" || request.method === "HEAD")) {
+      let body: string;
+      try {
+        body = JSON.stringify({ items: server.listContent() });
+      } catch {
+        response.writeHead(500, { "content-type": "application/json" });
+        response.end(JSON.stringify({ error: "content_unavailable" }));
+        return;
+      }
+      response.writeHead(200, {
+        "content-type": "application/json; charset=utf-8",
+        "access-control-allow-origin": "*",
+        "cache-control": "public, max-age=60",
+      });
+      response.end(request.method === "HEAD" ? undefined : body);
+      return;
+    }
+
     response.writeHead(404, { "content-type": "application/json" });
     response.end(JSON.stringify({ error: "not_found" }));
   });

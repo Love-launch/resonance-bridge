@@ -7,6 +7,7 @@ const ULID = "01JBR1DGE" + "0".repeat(17);
 function makeView(overrides: Partial<RoleView> = {}): RoleView {
   const base: Omit<RoleView, "viewHash"> = {
     role: "a",
+    scene: { id: "bridge-01", title: "涨水的河" },
     phase: "playing",
     turn: 1,
     turnsLeft: 9,
