@@ -772,7 +772,593 @@ button.small {
   color: var(--text);
 }
 
+/* -------------------------------------------------------- 桥梁视觉层 */
+
+.bridge-figure {
+  margin: 2px 0 4px;
+}
+
+.bridge-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--sky);
+}
+
+.bridge-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0 2px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.bridge-state-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--line-strong);
+  box-shadow: 0 0 0 3px var(--panel-2);
+}
+
+.bridge-figure[data-state="building"] .bridge-state-dot {
+  background: var(--accent);
+}
+
+.bridge-figure[data-state="built"] .bridge-state-dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.bridge-figure[data-state="mismatch"] .bridge-state-dot {
+  background: var(--warn);
+  box-shadow: 0 0 0 3px var(--warn-soft);
+}
+
+.bridge-figure[data-state="broken"] .bridge-state-dot {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+
+.bridge-figure[data-state="settled"] .bridge-state-dot {
+  background: var(--muted);
+}
+
+.bridge-ai-chip {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--peer);
+  background: var(--peer-soft);
+  border: 1px solid var(--peer);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+/* SVG 静态形状：不依赖动画也能读懂状态 */
+
+.scene-sun {
+  fill: var(--sun);
+}
+
+.scene-rays line {
+  stroke: var(--sun);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+
+.scene-clouds ellipse {
+  fill: #ffffff;
+  opacity: 0.65;
+}
+
+.scene-hill-back {
+  fill: #dcefe9;
+}
+
+.scene-hill-front {
+  fill: #c9e6dd;
+}
+
+.scene-water {
+  opacity: 0.95;
+}
+
+.scene-waves .wave {
+  fill: none;
+  stroke: var(--water-deep);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+.scene-bank {
+  fill: #d9ebe3;
+}
+
+.scene-grass {
+  stroke: #a9cfc2;
+  stroke-width: 2;
+}
+
+.scene-pier {
+  fill: #b9d6cc;
+}
+
+.plank {
+  opacity: 1;
+}
+
+.plank-face {
+  fill: var(--panel);
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 5;
+}
+
+.plank.placed .plank-face {
+  fill: var(--wood);
+  stroke: var(--wood-2);
+  stroke-dasharray: none;
+}
+
+.plank-sheen {
+  fill: #ffffff;
+  opacity: 0;
+}
+
+.plank.placed .plank-sheen {
+  opacity: 0.22;
+}
+
+.plank-nail {
+  fill: var(--wood-2);
+  opacity: 0.8;
+}
+
+.plank-seam {
+  fill: none;
+  stroke: var(--warn);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  opacity: 0;
+}
+
+.plank-crack {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+
+.scene-align line {
+  stroke: var(--warn);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 6;
+  opacity: 0;
+}
+
+.bridge-glow {
+  opacity: 0;
+}
+
+.bridge-check {
+  opacity: 0;
+}
+
+.bridge-check circle {
+  fill: var(--accent);
+}
+
+.bridge-check path {
+  fill: none;
+  stroke: var(--on-accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.particle {
+  fill: var(--sun);
+  opacity: 0;
+}
+
+.scene-chips rect {
+  fill: var(--wood-2);
+  opacity: 0;
+}
+
+.scene-echo circle {
+  fill: none;
+  stroke: var(--warn);
+  stroke-width: 2.5;
+  opacity: 0;
+}
+
+.scene-mist ellipse {
+  fill: #ffffff;
+  opacity: 0;
+}
+
+.scene-ai .ai-ring {
+  fill: none;
+  stroke: var(--peer);
+  stroke-width: 2;
+  opacity: 0.8;
+}
+
+.scene-ai .ai-core {
+  fill: var(--peer);
+}
+
+.scene-turn line {
+  stroke: var(--line-strong);
+  stroke-width: 2;
+}
+
+.turn-dot {
+  fill: var(--panel);
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+}
+
+.turn-dot.filled {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.turn-current {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  opacity: 0;
+}
+
+/* 各状态的静态表达（动效关闭时靠这些形状） */
+
+.bridge-figure[data-state="idle"] .plank {
+  opacity: 0.55;
+}
+
+.bridge-figure[data-state="built"] .plank-face {
+  fill: var(--wood);
+  stroke: var(--wood-2);
+  stroke-dasharray: none;
+}
+
+.bridge-figure[data-state="built"] .plank-sheen {
+  opacity: 0.3;
+}
+
+.bridge-figure[data-state="built"] .bridge-glow {
+  opacity: 0.9;
+}
+
+.bridge-figure[data-state="built"] .bridge-check {
+  opacity: 1;
+}
+
+.bridge-figure[data-state="built"] .particle {
+  opacity: 1;
+}
+
+.bridge-figure[data-state="mismatch"] .plank-seam {
+  opacity: 1;
+}
+
+.bridge-figure[data-state="mismatch"] .scene-align line {
+  opacity: 0.9;
+}
+
+.bridge-figure[data-state="broken"] .plank-crack {
+  opacity: 1;
+}
+
+.bridge-figure[data-state="broken"] .scene-chips rect {
+  opacity: 1;
+}
+
+.bridge-figure[data-state="broken"] .scene-align line {
+  stroke: var(--danger);
+  opacity: 0.55;
+}
+
+/* 回声与雾气：静态时以低透明度保留形状，动效里再扩散消失 */
+.bridge-figure[data-signal="ack"] .scene-echo circle {
+  opacity: 0.75;
+}
+
+.bridge-figure[data-signal="question"] .scene-mist ellipse {
+  opacity: 0.45;
+}
+
+/* 「触及隐藏需求」：线索卡本身也给出静态描边 */
+.clue-need-hit {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.clue-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 0 0 rgba(11, 107, 92, 0.35);
+}
+
+.echo-mark {
+  flex: none;
+  align-self: center;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--warn);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--warn-soft);
+}
+
 /* ------------------------------------------------------------ 动效 */
+
+@media (prefers-reduced-motion: no-preference) {
+  .bridge-figure[data-state="building"] .plank.placed .plank-face {
+    transform-box: fill-box;
+    transform-origin: left center;
+    animation: plank-grow 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .bridge-figure[data-state="idle"] .plank-bob,
+  .bridge-figure[data-state="building"] .plank.pending .plank-bob {
+    animation: plank-bob 3.6s ease-in-out infinite;
+  }
+
+  .plank[data-index="2"] .plank-bob {
+    animation-delay: 0.35s;
+  }
+
+  .plank[data-index="3"] .plank-bob {
+    animation-delay: 0.7s;
+  }
+
+  .plank[data-index="4"] .plank-bob {
+    animation-delay: 1.05s;
+  }
+
+  .plank[data-index="5"] .plank-bob {
+    animation-delay: 1.4s;
+  }
+
+  .plank[data-index="6"] .plank-bob {
+    animation-delay: 1.75s;
+  }
+
+  .wave-a {
+    animation: wave-drift 9s linear infinite;
+  }
+
+  .wave-b {
+    animation: wave-drift 13s linear infinite reverse;
+  }
+
+  .wave-c {
+    animation: wave-drift 17s linear infinite;
+  }
+
+  .cloud-a {
+    animation: cloud-drift 26s ease-in-out infinite;
+  }
+
+  .cloud-b {
+    animation: cloud-drift 32s ease-in-out infinite reverse;
+  }
+
+  .bridge-figure[data-state="built"] .bridge-check {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: check-in 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .bridge-figure[data-state="built"] .particle {
+    animation: particle-travel 1.5s ease-out both;
+  }
+
+  .bridge-figure[data-state="mismatch"] .plank-seam {
+    animation: seam-pulse 900ms ease-in-out infinite alternate;
+  }
+
+  .bridge-figure[data-state="broken"] .plank-crack {
+    stroke-dasharray: 40;
+    animation: crack-draw 900ms ease-out both;
+  }
+
+  .bridge-figure[data-state="broken"] .scene-chips rect {
+    animation: chip-fall 1200ms ease-in both;
+  }
+
+  .scene-echo circle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: echo-expand 700ms ease-out both;
+  }
+
+  .scene-mist ellipse {
+    animation: mist-clear 1200ms ease-out both;
+  }
+
+  .scene-ai .ai-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ai-pulse 2.8s ease-in-out infinite;
+  }
+
+  .turn-current {
+    animation: turn-pop 600ms ease-out both;
+  }
+
+  .clue-halo {
+    animation: need-pulse 1200ms ease-out both;
+  }
+}
+
+@keyframes plank-grow {
+  from {
+    transform: scaleX(0.16);
+    opacity: 0.35;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes plank-bob {
+  0%,
+  100% {
+    transform: translateY(-1.5px);
+  }
+  50% {
+    transform: translateY(1.5px);
+  }
+}
+
+@keyframes wave-drift {
+  from {
+    transform: translateX(-18px);
+  }
+  to {
+    transform: translateX(18px);
+  }
+}
+
+@keyframes cloud-drift {
+  0%,
+  100% {
+    transform: translateX(-8px);
+  }
+  50% {
+    transform: translateX(14px);
+  }
+}
+
+@keyframes check-in {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes particle-travel {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(470px);
+    opacity: 0;
+  }
+}
+
+@keyframes seam-pulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes crack-draw {
+  from {
+    stroke-dashoffset: 40;
+    opacity: 0;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes chip-fall {
+  from {
+    transform: translateY(-14px) rotate(0deg);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(34px) rotate(24deg);
+    opacity: 0;
+  }
+}
+
+@keyframes echo-expand {
+  from {
+    transform: scale(0.45);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@keyframes mist-clear {
+  from {
+    transform: translateX(0);
+    opacity: 0.55;
+  }
+  to {
+    transform: translateX(46px);
+    opacity: 0;
+  }
+}
+
+@keyframes ai-pulse {
+  0%,
+  100% {
+    transform: scale(0.9);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 1;
+  }
+}
+
+@keyframes turn-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+@keyframes need-pulse {
+  from {
+    box-shadow: 0 0 0 0 rgba(11, 107, 92, 0.4);
+    opacity: 1;
+  }
+  to {
+    box-shadow: 0 0 0 10px rgba(11, 107, 92, 0);
+    opacity: 0;
+  }
+}
+
 
 @media (prefers-reduced-motion: no-preference) {
   button,
@@ -815,9 +1401,8 @@ button.small {
   *,
   *::before,
   *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+    animation: none !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }
