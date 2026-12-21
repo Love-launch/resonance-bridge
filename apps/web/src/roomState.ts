@@ -10,6 +10,7 @@ import {
   omitKey,
   parseServerMessage,
   type Debrief,
+  type ErrorPayload,
   type RoleView,
   type ServerEvent,
 } from "@rb/protocol";
@@ -58,6 +59,26 @@ export const initialState: RoomState = {
 
 export function verifyViewHash(view: RoleView): boolean {
   return computeViewHash(omitKey(view as unknown as Record<string, unknown>, "viewHash")) === view.viewHash;
+}
+
+/**
+ * 错误文案：`E_CONFLICT` 一个错误码对应三种完全不同的处置，
+ * 直接照抄 `payload.message` 会让玩家不知道该重连还是该重新加入。
+ * 服务端已经用 `payload.reason` 标了原因，这里按原因给出各自的动作提示。
+ */
+export function describeError(payload: ErrorPayload): string {
+  switch (payload.reason) {
+    case "SESSION_EVICTED":
+      // 被顶号：这一页已经失效，重连只会把另一边再顶掉，必须明确说「别在这页继续」
+      return "这个座位已在另一个标签页恢复，本页已退出（房间码不变）；请回到打开着的那个标签页继续。";
+    case "RESUME_AHEAD":
+      // 本机序号领先服务端：原地续接没有意义，只能重新加入
+      return "本机记录的进度比服务端新，无法原地续接；请用房间码重新加入房间。";
+    case "ACTION_ID_REUSED":
+      return "同一条操作被复用于不同内容，请刷新后重试。";
+    default:
+      return payload.message;
+  }
 }
 
 export function applyServerEvent(state: RoomState, raw: unknown): RoomState {
@@ -114,7 +135,7 @@ export function applyServerEvent(state: RoomState, raw: unknown): RoomState {
       return {
         ...state,
         roomId,
-        errors: [...state.errors, message.payload.message].slice(-5),
+        errors: [...state.errors, describeError(message.payload)].slice(-5),
         lastEvent: message.type,
       };
     }

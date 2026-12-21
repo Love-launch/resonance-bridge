@@ -55,6 +55,19 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   E_INTERNAL: "服务端内部错误",
 };
 
+/**
+ * `E_CONFLICT` 的细分原因。同一个错误码在界面上的处置完全不同：
+ *
+ * - `ACTION_ID_REUSED`：幂等缓存命中但载荷变了，换个 `actionId` 重发即可；
+ * - `RESUME_AHEAD`：本机记下的序号比服务端新，只能重新加入房间；
+ * - `SESSION_EVICTED`：座位已在别处恢复，这条连接退出，不该再重连。
+ *
+ * 由服务端显式下发，客户端不按文案猜。
+ */
+export const CONFLICT_REASONS = ["ACTION_ID_REUSED", "RESUME_AHEAD", "SESSION_EVICTED"] as const;
+
+export type ConflictReason = (typeof CONFLICT_REASONS)[number];
+
 export const ACTION_TYPES = [
   "room.create",
   "room.join",

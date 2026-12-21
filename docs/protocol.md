@@ -114,7 +114,7 @@
 | `E_NOT_FOUND` | 404 | 房间不存在或已关闭 | 回到入口 |
 | `E_ROOM_FULL` | 409 | 两座已满 | 提示无法加入 |
 | `E_PHASE` | 409 | 当前阶段不允许该动作 | 按最新投影修正 UI |
-| `E_CONFLICT` | 409 | 同一 `actionId` 被复用于**不同载荷**；或 `session.resume` 冲突（本地 `lastSeq` 领先服务端、座位已在别处恢复） | 换一个新 `actionId` 重发；重连冲突时按提示重新加入房间 |
+| `E_CONFLICT` | 409 | 同一 `actionId` 被复用于**不同载荷**；或 `session.resume` 冲突（本地 `lastSeq` 领先服务端、座位已在别处恢复）。这三种情况用 `payload.reason` 区分，见 §4.1 | 按 `reason` 处置：`ACTION_ID_REUSED` 换新 `actionId` 重发；`RESUME_AHEAD` 重新加入房间；`SESSION_EVICTED` 不要重连 |
 | `E_TEXT_TOO_LONG` | 422 | 自由文本超长 | 截断后重提 |
 | `E_TEXT_DISABLED` | 409 | 房间未开启自由文本 | 改用语句卡，或下一局建房时打开开关 |
 | `E_TEXT_REJECTED` | 422 | 内容未通过入站审核（固定中性文案） | 换一种说法再试 |
@@ -126,6 +126,18 @@
 | `E_INTERNAL` | 500 | 服务端内部错误 | 重试一次，仍失败则报告 |
 
 错误码是**稳定契约**：新增码只能追加，不复用旧码含义。
+
+### 4.1 `E_CONFLICT` 的 `reason`
+
+同一个错误码对应三种完全不同的处置，客户端不该按文案猜，服务端必须带上 `payload.reason`：
+
+| `reason` | 触发条件 | 客户端处置 |
+| --- | --- | --- |
+| `ACTION_ID_REUSED` | 幂等缓存命中，但同一个 `actionId` 的载荷指纹不同 | 换一个新的 `actionId` 重发 |
+| `RESUME_AHEAD` | `session.resume` 的 `lastSeq` **大于**房间当前 `seq`，该投影不可能由本房间产出 | 不建座位；回到入口用房间码重新加入 |
+| `SESSION_EVICTED` | 同角色座位已被新的 `session.resume` 接管 | 这条连接随后被以 4001 关闭；**不要重连**，回到另一个标签页继续 |
+
+`reason` 是可选的：旧服务端不带该字段时，客户端回落展示 `payload.message`。
 
 每个码都有一条真实产生路径（W5-5 校准）：
 

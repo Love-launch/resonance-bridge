@@ -11,6 +11,7 @@ import {
   PROTOCOL_VERSION,
   canonicalJson,
   parseClientMessage,
+  type ConflictReason,
   type ContentSummary,
   type ErrorCode,
   type RoleView,
@@ -370,13 +371,13 @@ export class GameServer {
       return;
     }
     if (lastSeq > room.seq) {
-      this.sendError(connection, "E_CONFLICT", "本地序号领先服务端，请重新加入房间", undefined);
+      this.sendError(connection, "E_CONFLICT", "本地序号领先服务端，请重新加入房间", undefined, "RESUME_AHEAD");
       return;
     }
 
     const previous = room.connections[target.role];
     if (previous && previous.id !== connection.id) {
-      this.sendError(previous, "E_CONFLICT", "座位已在别处恢复，本连接退出", undefined);
+      this.sendError(previous, "E_CONFLICT", "座位已在别处恢复，本连接退出", undefined, "SESSION_EVICTED");
       this.bindings.delete(previous.id);
       delete room.connections[target.role];
       previous.close?.();
@@ -420,7 +421,7 @@ export class GameServer {
       if (cached) {
         // 同一个 actionId 换了载荷：这不是重放，是复用标识，直接回冲突而不是吐出旧结果
         if (cached.fingerprint !== digest(payload)) {
-          this.sendError(connection, "E_CONFLICT", ERROR_MESSAGES.E_CONFLICT, actionId);
+          this.sendError(connection, "E_CONFLICT", ERROR_MESSAGES.E_CONFLICT, actionId, "ACTION_ID_REUSED");
           return;
         }
         for (const event of cached.events) connection.send(event);
@@ -715,13 +716,24 @@ export class GameServer {
     } as ServerEvent;
   }
 
-  private sendError(connection: Connection, code: ErrorCode, message: string, actionId?: string): void {
+  private sendError(
+    connection: Connection,
+    code: ErrorCode,
+    message: string,
+    actionId?: string,
+    reason?: ConflictReason,
+  ): void {
     connection.send({
       v: PROTOCOL_VERSION,
       id: ulid(this.now()),
       ts: this.now(),
       type: "error",
-      payload: { code, message: message.slice(0, 200), ...(actionId ? { actionId } : {}) },
+      payload: {
+        code,
+        message: message.slice(0, 200),
+        ...(actionId ? { actionId } : {}),
+        ...(reason ? { reason } : {}),
+      },
     } as ServerEvent);
   }
 

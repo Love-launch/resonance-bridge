@@ -98,6 +98,38 @@ describe("客户端投影归约", () => {
     expect(state.errors[4]).toBe("错误 6");
   });
 
+  it("E_CONFLICT 按 reason 分别提示：被顶号 / 需重新加入 / 换 actionId", () => {
+    const evicted = applyServerEvent(
+      initialState,
+      envelope("error", { code: "E_CONFLICT", message: "座位已在别处恢复，本连接退出", reason: "SESSION_EVICTED" }),
+    );
+    const ahead = applyServerEvent(
+      initialState,
+      envelope("error", { code: "E_CONFLICT", message: "本地序号领先服务端，请重新加入房间", reason: "RESUME_AHEAD" }),
+    );
+    const reused = applyServerEvent(
+      initialState,
+      envelope("error", { code: "E_CONFLICT", message: "同一操作标识不能用于不同内容", reason: "ACTION_ID_REUSED" }),
+    );
+
+    // 被顶号：这一页已经失效，提示要指向「另一个标签页」，而不是诱导重新加入
+    expect(evicted.errors[0]).toContain("另一个标签页");
+    expect(evicted.errors[0]).not.toContain("重新加入");
+    // 序号领先：只能重新加入
+    expect(ahead.errors[0]).toContain("重新加入");
+    expect(ahead.errors[0]).not.toContain("另一个标签页");
+    // 载荷冲突：换个 actionId 重发
+    expect(reused.errors[0]).toContain("刷新");
+
+    // 三句互不相同，避免又退回「一个错误码一句话」
+    expect(new Set([evicted.errors[0], ahead.errors[0], reused.errors[0]]).size).toBe(3);
+  });
+
+  it("缺 reason 的 E_CONFLICT 回落服务端原文（兼容旧服务端）", () => {
+    const next = applyServerEvent(initialState, envelope("error", { code: "E_CONFLICT", message: "旧服务端的说明" }));
+    expect(next.errors[0]).toBe("旧服务端的说明");
+  });
+
   it("不符合协议的消息不会污染状态", () => {
     const next = applyServerEvent(initialState, { type: "view.sync", payload: { view: { role: "a" } } });
     expect(next.view).toBeNull();
