@@ -174,10 +174,54 @@
 | 房间 | 单实例内存态；隧道断开不等于房间关闭，30 分钟无往来才回收（ADR 0004） |
 | 账号 | 全程不注册 Cloudflare 账号、不创建命名隧道、不配置 Access |
 
-### 9.3 静态托管的注意点
+### 9.3 两条路线的差异（本版本不选路线）
 
-如果改为把 `apps/web` 的构建产物放到静态托管（没有 Vite 代理），同源 `/ws` 不会存在，
-必须显式指定后端地址：
+| 项 | 临时隧道（cloudflared quick tunnel） | 固定托管（容器 / Node 平台） |
+| --- | --- | --- |
+| 谁提供页面 | `vite` dev server（5173） | 服务端同源托管（`RB_STATIC_DIR`） |
+| 需要 `pnpm build` | 不需要，dev 模式直接跑 | 需要（构建 `apps/web/dist`） |
+| 需要静态托管 | **不需要**：Vite 已经提供页面并代理 `/ws` | **需要**：单端口平台要求同进程同时给页面与 `/ws` |
+| WebSocket 地址 | 同源 `/ws`，`https` 自动 `wss` | 同源 `/ws`；若前端与服务端分离部署，则构建时用 `VITE_WS_URL` |
+| 代码改动 | **零** | Dockerfile + `RB_STATIC_DIR` + 单实例约束 |
+| 地址 | 每次启动都变 | 平台分配，固定（免费实例的限制需自行核实） |
+| 适用 | 一两人的临时试玩 | 需要把地址长期给外部玩家 |
+
+### 9.4 同源托管开关：`RB_STATIC_DIR`
+
+服务端默认**不托管静态文件**（除 `/healthz`、`/content` 外一律 404 JSON），行为与之前完全一致。
+设了 `RB_STATIC_DIR` 才由同一个进程托管前端构建产物，适合「只有一个端口」的托管平台：
+
+```bash
+pnpm build
+RB_STATIC_DIR=apps/web/dist PORT=8787 node apps/server/dist/index.js
+```
+
+规则（`apps/server/src/http.ts`，测试见 `apps/server/test/static.test.ts`）：
+
+| 请求 | 行为 |
+| --- | --- |
+| `/healthz`、`/content`、`/ws` | 永远优先，不受静态目录影响（静态目录里放同名文件也不顶用） |
+| `/`、`/room/ABC123` 等无扩展名路径 | 返回 `index.html`（前端路由回落） |
+| `/assets/app-<hash>.js` | 正常返回，`cache-control: public, max-age=31536000, immutable` |
+| `/assets/missing.js`（有扩展名但不存在） | 404 JSON，**不会**拿 HTML 冒充资源 |
+| `..` 等越界路径 | 不接管，走 404 JSON |
+| `HEAD` | 只回头，不读文件 |
+| 未设置 `RB_STATIC_DIR` | 与改动前完全一致：除两个接口外一律 404 JSON |
+
+自检：
+
+```bash
+curl -fsS http://localhost:8787/healthz            # {"ok":true,...}
+curl -fsS http://localhost:8787/ | head -1         # <!doctype html>...
+curl -fsS -o /dev/null -w "%{http_code}\n" http://localhost:8787/assets/不存在.js   # 404
+```
+
+> 仍然**不做**任何部署：本节的命令只用于本地验证托管形态，云主机、账号与流水线都不在本版本范围内。
+
+### 9.5 分离部署时的注意点
+
+如果改为把 `apps/web` 的构建产物放到静态托管（没有 Vite 代理，也不用 `RB_STATIC_DIR`），
+同源 `/ws` 不会存在，必须显式指定后端地址：
 
 ```bash
 VITE_WS_URL=wss://<你的后端域名>/ws pnpm --filter @rb/web build
@@ -185,6 +229,4 @@ VITE_WS_URL=wss://<你的后端域名>/ws pnpm --filter @rb/web build
 
 场景目录会按同一个源自动走 `https://<你的后端域名>/content`（`wss://` 映射为 `https://`），
 不需要第二份配置；该接口允许跨源读取，且只返回公开元数据。
-
-本版本**不做**这一步的部署（无云主机、无 Docker、不写 CI 部署流水线），只记录约束。
 
