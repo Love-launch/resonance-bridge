@@ -1,11 +1,99 @@
 /** HTTP + WebSocket 传输层：只做接线，不含业务判断。 */
 
-import { createServer } from "node:http";
+import { createReadStream } from "node:fs";
+import { statSync } from "node:fs";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { extname, join, resolve, sep } from "node:path";
 import { WebSocketServer } from "ws";
 import { ERROR_MESSAGES, MAX_MESSAGE_BYTES, PROTOCOL_VERSION, type ServerEvent } from "@rb/protocol";
 import type { Connection, GameServer } from "./core.js";
 import { ulid } from "./ids.js";
+
+/** 静态托管用到的类型表：只覆盖前端构建产物里会出现的扩展名。 */
+const MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".map": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+/**
+ * 静态托管（`RB_STATIC_DIR`）。返回 `true` 表示这个请求已经处理完。
+ *
+ * 规则：
+ * - 只接管 GET / HEAD；`/ws`、`/healthz`、`/content` 永远不归它管；
+ * - 路径越界（`..`、绝对路径逃逸）一律不接管，交给外层回 404；
+ * - 找不到文件且路径没有扩展名时回落到 `index.html`（前端路由），
+ *   有扩展名则当资源缺失处理，不拿 HTML 冒充 JS；
+ * - 带 hash 的 `/assets/*` 长缓存，其余（含 index.html）用 `no-cache`。
+ */
+function serveStatic(request: IncomingMessage, response: ServerResponse, root: string): boolean {
+  if (request.method !== "GET" && request.method !== "HEAD") return false;
+
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(new URL(request.url ?? "/", "http://placeholder").pathname);
+  } catch {
+    return false;
+  }
+  if (pathname === "/ws" || pathname === "/healthz" || pathname === "/content") return false;
+
+  // 解析后必须仍在静态目录内：`..`、`%2e%2e` 之类的越界请求不接管
+  const target = resolve(root, `.${pathname}`);
+  if (target !== root && !target.startsWith(root + sep)) return false;
+
+  let file = target;
+  let size: number;
+  try {
+    const info = statSync(file);
+    if (info.isDirectory()) {
+      file = join(file, "index.html");
+      size = statSync(file).size;
+    } else {
+      size = info.size;
+    }
+  } catch {
+    // 没有扩展名的路径是前端路由，回落到 index.html；有扩展名就是真的缺资源
+    if (extname(pathname) !== "") return false;
+    file = join(root, "index.html");
+    try {
+      size = statSync(file).size;
+    } catch {
+      return false;
+    }
+  }
+
+  const headers: Record<string, string> = {
+    "content-type": MIME[extname(file).toLowerCase()] ?? "application/octet-stream",
+    "content-length": String(size),
+    "cache-control": pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache",
+  };
+
+  // HEAD 只回头，不读文件
+  if (request.method === "HEAD") {
+    response.writeHead(200, headers);
+    response.end();
+    return true;
+  }
+
+  response.writeHead(200, headers);
+  const stream = createReadStream(file);
+  stream.on("error", () => response.destroy());
+  stream.pipe(response);
+  return true;
+}
 
 function frameBytes(data: unknown): number {
   if (typeof data === "string") return Buffer.byteLength(data, "utf8");
@@ -50,7 +138,16 @@ function guard(connection: Connection, action: () => void): void {
   }
 }
 
-export function createHttpServer(server: GameServer) {
+export interface HttpServerOptions {
+  /**
+   * 前端构建产物目录。**不设置时行为与之前完全一致**（除 `/healthz`、`/content` 外一律 404 JSON）；
+   * 设置后（`RB_STATIC_DIR`）由服务端同源托管页面，`/ws` 与 REST 路径优先级不变。
+   */
+  staticDir?: string;
+}
+
+export function createHttpServer(server: GameServer, options: HttpServerOptions = {}) {
+  const staticRoot = options.staticDir ? resolve(options.staticDir) : null;
   const http = createServer((request, response) => {
     if (request.url === "/healthz") {
       response.writeHead(200, { "content-type": "application/json" });
@@ -77,6 +174,8 @@ export function createHttpServer(server: GameServer) {
       response.end(request.method === "HEAD" ? undefined : body);
       return;
     }
+
+    if (staticRoot && serveStatic(request, response, staticRoot)) return;
 
     response.writeHead(404, { "content-type": "application/json" });
     response.end(JSON.stringify({ error: "not_found" }));
