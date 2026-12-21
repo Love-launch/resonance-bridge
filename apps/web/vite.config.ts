@@ -1,11 +1,21 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+/**
+ * 监听地址，默认 `127.0.0.1`。
+ *
+ * 只写 port 时 Vite 会绑到 `[::1]`，`http://127.0.0.1:5173` 直接拒连；而隧道客户端
+ * （cloudflared / localtunnel / ssh -R）默认解析到 127.0.0.1，绑错地址表现为「隧道通了
+ * 但回源 502」。容器里需要从宿主访问时，用 `VITE_HOST=0.0.0.0` 覆盖即可。
+ */
+const host = process.env.VITE_HOST ?? "127.0.0.1";
+
 export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
     strictPort: false,
+    host,
     /**
      * 把 `/ws` 代理到权威服务端（默认 8787）。
      *
