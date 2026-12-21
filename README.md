@@ -31,30 +31,29 @@
 | 共享内核 | `packages/engine`（纯函数，事件溯源）、`packages/protocol`（Zod schema） |
 | 内容 | `packages/content`（JSON，首发 5 个场景，带 `SIMULATED` 标记与校验） |
 | AI 陪练 | `services/ai`（服务端侧，只读角色投影，看不到对方线索） |
-| 存储 | SQLite（单机），可用 SQLite 复制做备份 |
+| 存储 | 默认**内存**（重启即清空）；设 `RB_DB` 时事件日志落单机 SQLite，可直接复制备份 |
 
 ## 开发
 
-> 当前处于 **W4 收尾阶段**：阶段四内容（场景选择、混合沟通、AI 陪练入口、文案与标识自查）已落地；
-> CI 四阶段齐全（含双浏览器 e2e）、首发 5 个场景、限流阈值按整局数据校准（0.x 期不承诺协议兼容）。
+> 处于 **0.x**：玩法与协议仍在演进，不承诺向后兼容；CI 的 12 个检查全绿才合并。
+> 环境要求、本地起服务、逐条测试命令与提 PR 流程见 [CONTRIBUTING.md](CONTRIBUTING.md#本地开发)。
 
 ```bash
-pnpm install      # 安装 workspace 依赖（Node >= 22）
-pnpm typecheck    # 全仓类型检查
-pnpm build        # 全仓构建
-pnpm test         # 全仓单测
-pnpm schema:content   # 场景内容校验（schema + 跨字段规则）
-pnpm protocol:contract # 协议契约测试
-pnpm test:server      # 服务端测试（含 TTL / 限流 / 落盘计数 / 阈值校准）
-pnpm test:web         # 客户端归约、哈希校验与对比度测试
-pnpm test:e2e         # 双浏览器整局 + 可访问性（需先 pnpm build）
-./scripts/dev.sh  # 一键本地起 server + 客户端
-pnpm dev:server   # 权威服务端（PORT / RB_DB / RB_ROOM_TTL_MS 见 apps/server）
-pnpm dev:web      # 客户端（默认连同源 /ws，VITE_WS_URL 可覆盖）
+corepack enable                # pnpm 10（packageManager 已锁定 10.12.4）
+pnpm install --frozen-lockfile
+./scripts/dev.sh               # 一键起 server:8787 + web:5173，Ctrl-C 一起收
 ```
 
-双浏览器端到端已进 CI（`e2e` job：装 Chromium → 构建 → 起 server+Vite 两进程），PR 与 `main` 都跑；
-本机只有系统 Chrome 时的用法见 [apps/web/README.md](apps/web/README.md)。
+| 命令 | 用途 |
+| --- | --- |
+| `pnpm build` / `pnpm typecheck` | 全仓构建 / 类型检查（CI 的 `typecheck`） |
+| `pnpm test` | 全仓单测；CI 按包拆成 `test:engine`、`test:isolation`、`test:ai`、`test:server`、`test:content`、`test:web`、`protocol:contract` 七条 |
+| `pnpm schema:content` | 场景内容校验（schema + 跨字段规则） |
+| `pnpm test:e2e` | 双浏览器整局、重连、隔离、可访问性（需先 `pnpm build`） |
+| `pnpm dev:server` / `pnpm dev:web` | 只起一侧；`PORT` / `RB_DB` / `RB_ROOM_TTL_MS` 见 `apps/server` |
+
+存储默认是**内存**（重启即清空）；要保留事件日志用 `RB_DB=./dev.sqlite ./scripts/dev.sh`。
+双浏览器端到端已进 CI（`e2e` job），本机只有系统 Chrome 时的用法见 [apps/web/README.md](apps/web/README.md)。
 
 包结构：`packages/{protocol,engine,content,testkit}`、`apps/{server,web}`、`services/ai`。
 架构与协议基线见 [docs/architecture.md](docs/architecture.md) 与 [docs/protocol.md](docs/protocol.md)。
