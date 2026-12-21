@@ -230,3 +230,27 @@ VITE_WS_URL=wss://<你的后端域名>/ws pnpm --filter @rb/web build
 场景目录会按同一个源自动走 `https://<你的后端域名>/content`（`wss://` 映射为 `https://`），
 不需要第二份配置；该接口允许跨源读取，且只返回公开元数据。
 
+
+### 9.6 容器镜像（只构建，不推送）
+
+仓库根有 `Dockerfile`（多阶段）与 `.dockerignore`：最终镜像里跑 `node apps/server/dist/index.js`，
+并默认 `RB_STATIC_DIR=/app/apps/web/dist`，即**一个进程同时给页面与 `/ws`**。
+
+本地构建与起容器（可选，仅用于验证托管形态）：
+
+```bash
+docker build -t resonance-bridge .
+docker run --rm -p 8787:8787 resonance-bridge
+curl -fsS http://localhost:8787/healthz      # {"ok":true,...}
+```
+
+CI 里加了 `docker:build` job（`docker/build-push-action`，`push: false`）：
+**只验证镜像能构建**，不登录 registry、不推送、不使用任何密钥；公开仓的 Actions 免费额度足够。
+
+约束与提醒：
+
+- 镜像默认**不会**带上 `RB_DB`，房间在内存里，重启即清空（与 §2 单实例约束一致）；
+- 镜像复用构建阶段的 `node_modules`（含 dev 依赖），体积偏大但路径最稳；要压体积再单独做
+  `pnpm deploy --prod`，不在本版本范围；
+- 目前 `docker:build` **不在** `main-protection` 的 12 个必需检查里（ruleset 仍是 12 条 context）。
+  要不要把它加进必过项，由仓库 owner 决定；加之前它失败不会阻塞合并。

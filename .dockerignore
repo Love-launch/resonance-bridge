@@ -1,0 +1,13 @@
+# 构建上下文里只保留源码与清单：依赖、产物、测试残留都排除
+node_modules
+**/node_modules
+dist
+**/dist
+.git
+.github
+apps/web/test-results
+apps/web/playwright-report
+*.log
+*.sqlite
+*.sqlite-journal
+.DS_Store
