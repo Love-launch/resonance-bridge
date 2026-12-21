@@ -1,10 +1,12 @@
-# 构建上下文里只保留源码与清单：依赖、产物、测试残留都排除
+# 构建上下文里只保留源码与清单：依赖、产物、测试残留、文档都排除
 node_modules
 **/node_modules
 dist
 **/dist
 .git
 .github
+# 文档不参与构建；其中可能有只在本地保留的内部报告，绝不能进镜像
+docs
 apps/web/test-results
 apps/web/playwright-report
 *.log
