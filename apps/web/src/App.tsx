@@ -43,20 +43,33 @@ export function App() {
             </span>
           )}
           <span className={`status status-${state.status}`} data-testid="conn-status">
-            {labelOfStatus(state.status)}
+            {state.evicted ? "已退出" : labelOfStatus(state.status)}
           </span>
-          {/* 重连入口常驻顶栏：断线后不用回入口页，点一下就能凭凭证找回座位 */}
-          <button
-            type="button"
-            className="small secondary"
-            data-testid="reconnect"
-            onClick={room.connect}
-            disabled={state.status === "connecting"}
-          >
-            重新连接
-          </button>
+          {/* 被顶号（4001）后不提供重连：再连只会把另一个标签页顶掉，是无谓操作 */}
+          {!state.evicted && (
+            <button
+              type="button"
+              className="small secondary"
+              data-testid="reconnect"
+              onClick={room.connect}
+              disabled={state.status === "connecting"}
+            >
+              重新连接
+            </button>
+          )}
         </div>
       </header>
+
+      {/* 被顶号（4001）：放在最外层，入口页与房间内都能看到，且不再诱导重连 */}
+      {state.evicted && (
+        <section className="card errors" role="alert" data-testid="evicted-notice">
+          <h2>这个座位已在另一个标签页继续</h2>
+          <p>
+            本页已被接管，<strong>不再提供重新连接</strong>——再连只会把另一边顶掉。
+            请回到那个标签页接着这一局；若想在本页重新开始，刷新页面即可。
+          </p>
+        </section>
+      )}
 
       {view ? (
         <Room view={view} state={state} room={room} />
