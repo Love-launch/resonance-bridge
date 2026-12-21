@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, type ServerEvent } from "@rb/protocol";
 import { GameServer, type Connection } from "../src/core.js";
+import { MemoryStore } from "../src/store.js";
 import { RateLimiter } from "../src/rate.js";
 
 const ULID = "01JBR1DGE" + "0".repeat(17);
@@ -246,19 +247,20 @@ describe("入口限流与内存回收（W5-6）", () => {
   });
 });
 
+/** 建一个房间，返回房主连接、凭证与当前 seq。多个用例组共用（W7-3 起提到模块级）。 */
+function createdRoom(server: GameServer) {
+  const a = recorder("conn-a");
+  server.handle(
+    a,
+    envelope("room.create", { actionId: "act-create-1", contentId: "bridge-01", displayName: "玩家A" }),
+  );
+  const created = a.events[0]?.payload as { code: string; roomId: string; credential: string };
+  const sync = a.events.find((event) => event.type === "view.sync");
+  const seq = (sync?.payload as { view: { seq: number } } | undefined)?.view.seq ?? 0;
+  return { a, roomId: created.roomId, code: created.code, credential: created.credential, seq };
+}
+
 describe("重连（session.resume）", () => {
-  /** 建一个房间，返回房主连接、凭证与当前 seq。 */
-  function createdRoom(server: GameServer) {
-    const a = recorder("conn-a");
-    server.handle(
-      a,
-      envelope("room.create", { actionId: "act-create-1", contentId: "bridge-01", displayName: "玩家A" }),
-    );
-    const created = a.events[0]?.payload as { code: string; roomId: string; credential: string };
-    const sync = a.events.find((event) => event.type === "view.sync");
-    const seq = (sync?.payload as { view: { seq: number } } | undefined)?.view.seq ?? 0;
-    return { a, roomId: created.roomId, code: created.code, credential: created.credential, seq };
-  }
 
   it("同角色的旧连接被驱逐：收到 E_CONFLICT、被关闭，座位归新连接", () => {
     const server = new GameServer({});
@@ -314,5 +316,60 @@ describe("重连（session.resume）", () => {
     expect(
       behind.events.every((event) => event.type === "view.sync" || event.type === "room.seatChanged"),
     ).toBe(true);
+  });
+});
+
+describe("lastSeq 判定与事件回滚边界（W7-3）", () => {
+  /** 带可数事件日志的房间：用来断言「被拒的重连什么都没改」。 */
+  function createdRoomWithStore() {
+    const store = new MemoryStore();
+    const server = new GameServer({ store, now: () => T0 });
+    return { server, store, ...createdRoom(server) };
+  }
+
+  it("lastSeq 恰好等于房间 seq 时正常恢复（边界只看是否领先）", () => {
+    const { server, credential, seq } = createdRoomWithStore();
+
+    const same = recorder("conn-same");
+    server.handle(same, envelope("session.resume", { credential, lastSeq: seq }));
+
+    expect(errorCount(same.events)).toBe(0);
+    expect(same.events.some((event) => event.type === "view.sync")).toBe(true);
+  });
+
+  it("lastSeq 只多 1 就被拒：判定是「严格大于」而不是「大于等于」", () => {
+    const { server, credential, seq } = createdRoomWithStore();
+
+    const aheadByOne = recorder("conn-ahead-1");
+    server.handle(aheadByOne, envelope("session.resume", { credential, lastSeq: seq + 1 }));
+
+    expect(errorCode(aheadByOne.events)).toBe("E_CONFLICT");
+    expect(errorReason(aheadByOne.events)).toBe("RESUME_AHEAD");
+    expect(aheadByOne.events.some((event) => event.type === "view.sync")).toBe(false);
+  });
+
+  it("被拒的 resume 是只读的：不追加事件、不推进 seq、不驱逐现有连接", () => {
+    const { server, store, a, roomId, credential, seq } = createdRoomWithStore();
+    const before = store.count(roomId);
+
+    const ahead = recorder("conn-ahead-ro");
+    server.handle(ahead, envelope("session.resume", { credential, lastSeq: seq + 5 }));
+
+    // 日志与序号都没被动过：拒绝不等于回滚，什么都不写
+    expect(store.count(roomId)).toBe(before);
+    // 原连接仍占着座位：既没被关闭，也还能继续操作（错误只会发给发起方）
+    expect(a.closed).toBe(false);
+    server.handle(a, { ...envelope("room.ready", { actionId: "act-boundary-ready", ready: true }), roomId });
+    expect(errorCount(a.events)).toBe(0);
+  });
+
+  it("lastSeq 为负数不符合 schema，直接按 E_SCHEMA 拒绝（不进入领先判定）", () => {
+    const { server, credential } = createdRoomWithStore();
+
+    const negative = recorder("conn-negative");
+    server.handle(negative, envelope("session.resume", { credential, lastSeq: -1 }));
+
+    expect(errorCode(negative.events)).toBe("E_SCHEMA");
+    expect(negative.events.some((event) => event.type === "view.sync")).toBe(false);
   });
 });
