@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 场景选择 | 每个场景卡片带 `SIMULATED` 徽标，并说明全部为模拟推演 | `apps/web/src/App.tsx` 的 `ScenePicker` | 已覆盖 |
 | 房间内 | 场景名旁标注 `SIMULATED` | 房间页 `room-scene` | 已覆盖 |
-| 内容数据 | 每个场景 `simulated: true`，schema 强制 | `docs/content-schema.json`、`packages/content/content/*.json` | 已覆盖（`schema:content` 校验） |
+| 内容数据 | 每个场景 `simulated: true`，schema 强制 | `packages/content/schema/content-schema.json`、`packages/content/content/*.json` | 已覆盖（`schema:content` 校验） |
 | 页脚 | 每屏常驻模拟推演声明，来自投影 `labels.simulatedNotice` | `App.tsx` footer | 已覆盖 |
 | README | 「重要声明」段首条 | `README.md` | 已覆盖（CI `hygiene` 检查 `SIMULATED` 关键字） |
 

@@ -15,7 +15,8 @@
 ## 职责
 
 - 场景 JSON 的存放与目录约定
-- 基于 `docs/content-schema.json` 的校验入口（CI 中作为必过检查）
+- 基于 `schema/content-schema.json` 的校验入口（CI 中作为必过检查）
+- 构建时把 schema 与 `content/*.json` 复制进 `dist/`：运行期只依赖构建产物，不读仓库 `docs/`、不依赖 CWD
 - 内容变更的影响面提示（哪些场景复用了同一批语句卡）
 
 ## 边界
@@ -39,7 +40,7 @@ W1-6 落地内容管线，W3-2 扩到首发五个场景：
 五个场景都是 6 段、两侧各 3 条线索（信息 3/3 对半分）、8 张语句卡、3 条复盘观察；
 `bridge-01` 与 `bridge-03` 需要玩家在指定段落时说明依据（`requiresEvidence`）。
 
-- `src/validate.ts`：以 [docs/content-schema.json](../../docs/content-schema.json) 为唯一真源（Ajv 2020-12），
+- `src/validate.ts`：以 [content-schema.json](schema/content-schema.json) 为唯一真源（Ajv 2020-12），
   并补四类跨字段规则：线索 id 全局唯一、每段恰好一条 `constraint`、
   同一线索文本不得同时出现在两侧、每个角色至少 3 段必须依赖对方线索（`MIN_CROSS_ROLE_SEGMENTS`）
 - `src/index.ts`：`loadContent` / `listContentIds` / `loadAllContent`，失败返回错误数组而不是抛异常

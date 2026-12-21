@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Love-launch/resonance-bridge/docs/content-schema.json",
+  "$id": "https://github.com/Love-launch/resonance-bridge/packages/content/schema/content-schema.json",
   "title": "共鸣之桥 · 场景内容 Schema",
   "description": "场景、双角色线索、语句卡与复盘文案的单一真源。所有内容均为 SIMULATED（模拟推演），不对应任何真实个案，不用于诊断、治疗或效果判断。",
   "type": "object",

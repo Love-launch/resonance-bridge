@@ -1,8 +1,8 @@
 /**
- * 内容文档的结构类型（对应 docs/content-schema.json）。
+ * 内容文档的结构类型（对应 schema/content-schema.json）。
  *
  * 这里手写一份类型而不是从 JSON Schema 生成：类型只服务编译期，
- * 运行期校验以 docs/content-schema.json 为唯一真源（见 validate.ts）。
+ * 运行期校验以 schema/content-schema.json 为唯一真源（见 validate.ts）。
  */
 
 export type Dimension =

@@ -13,12 +13,16 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist", "content"],
+  "files": [
+    "dist",
+    "content",
+    "schema"
+  ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-assets.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "validate": "tsc -p tsconfig.build.json && node dist/cli.js",
-    "test": "vitest run"
+    "test": "pnpm build && vitest run"
   },
   "dependencies": {
     "ajv": "^8.17.1"

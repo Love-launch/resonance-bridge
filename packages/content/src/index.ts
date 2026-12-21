@@ -4,7 +4,7 @@
  * 本包不做 IO 之外的判断，也不参与判定 —— 判定一律在 `packages/engine`。
  */
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { toEngineContent, type ContentDocument, type EngineContentLike } from "./types.js";
 import { validateDocument } from "./validate.js";
@@ -13,7 +13,15 @@ export * from "./types.js";
 export { validateDocument, SCHEMA_PATH } from "./validate.js";
 export type { ValidationResult } from "./validate.js";
 
-export const CONTENT_DIR = fileURLToPath(new URL("../content/", import.meta.url));
+/**
+ * 内容包随构建产物发布：`pnpm build` 会把 `content/*.json` 复制到 `dist/content/`。
+ * 运行时优先读 dist 内的副本，**不依赖 CWD，也不依赖仓库目录结构**；
+ * 直接跑源码（vitest）时 dist 里还没有副本，回落到源码旁的 `content/`。
+ */
+const contentInDist = fileURLToPath(new URL("./content/", import.meta.url));
+const contentInSource = fileURLToPath(new URL("../content/", import.meta.url));
+
+export const CONTENT_DIR = existsSync(contentInDist) ? contentInDist : contentInSource;
 
 export function listContentIds(dir: string = CONTENT_DIR): string[] {
   return readdirSync(dir)
