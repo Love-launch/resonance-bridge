@@ -192,6 +192,22 @@ describe("客户端投影归约", () => {
     expect(next.debrief?.observations).toHaveLength(2);
   });
 
+  it("bridge.settled 只保存服务端给的结果，不反推具体段落", () => {
+    const built = applyServerEvent(
+      initialState,
+      envelope("bridge.settled", { outcome: "built", reasonCode: "ALL_SEGMENTS_MATCH" }),
+    );
+    expect(built.settled).toEqual({ outcome: "built", reasonCode: "ALL_SEGMENTS_MATCH" });
+    // 该事件本身不携带段落明细，客户端也没有地方可以「补算」
+    expect(built.view).toBeNull();
+
+    const mismatch = applyServerEvent(
+      initialState,
+      envelope("bridge.settled", { outcome: "failed", reasonCode: "SEGMENT_MISMATCH" }),
+    );
+    expect(mismatch.settled).toEqual({ outcome: "failed", reasonCode: "SEGMENT_MISMATCH" });
+  });
+
   it("记录已见最大 seq，供重连时 session.resume 上报", () => {
     let state = applyServerEvent(initialState, { ...envelope("view.sync", { view: makeView() }), seq: 7 });
     expect(state.lastSeq).toBe(7);

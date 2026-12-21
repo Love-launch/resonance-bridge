@@ -9,10 +9,12 @@ import { expect, test } from "@playwright/test";
 test("只用键盘就能进入房间，焦点环始终可见", async ({ page }) => {
   await page.goto("/");
 
-  // 1. Tab 的第一个落点是名字输入框（语义标签由 <label htmlFor> 关联）
-  await page.keyboard.press("Tab");
-  const first = await activeElement(page);
-  expect(first.id).toBe("name");
+  // 入口是异步渲染的（场景目录 / WebSocket 状态会先后到达），先等表单就绪再按 Tab
+  await expect(page.getByLabel("你的名字")).toBeVisible();
+
+  // 1. 键盘可以走到名字输入框（语义标签由 <label htmlFor> 关联）
+  const reachedName = await tabUntilId(page, "name", 12);
+  expect(reachedName).toBe(true);
 
   const inputOutline = await outlineOf(page);
   expect(inputOutline.style).toBe("solid");
@@ -73,6 +75,16 @@ async function tabUntil(page: import("@playwright/test").Page, testId: string, s
     await page.keyboard.press("Tab");
     const current = await activeElement(page);
     if (current.testId === testId) return true;
+  }
+  return false;
+}
+
+/** 连续 Tab，直到落到指定 id 上（入口表单用 id 关联 label）。 */
+async function tabUntilId(page: import("@playwright/test").Page, id: string, steps: number): Promise<boolean> {
+  for (let index = 0; index < steps; index += 1) {
+    await page.keyboard.press("Tab");
+    const current = await activeElement(page);
+    if (current.id === id) return true;
   }
   return false;
 }

@@ -23,6 +23,12 @@ export interface SpokenEntry {
   turn: number;
 }
 
+/**
+ * 结算结果；只从服务端 `bridge.settled` 事件抄下来供界面做视觉反馈。
+ * 界面不据此重新判定，也不反推具体哪一段错。
+ */
+export type Settlement = Extract<ServerEvent, { type: "bridge.settled" }>["payload"];
+
 export interface RoomState {
   status: "idle" | "connecting" | "open" | "closed";
   code: string | null;
@@ -36,6 +42,8 @@ export interface RoomState {
   spoken: SpokenEntry[];
   /** 结算后的复盘文案；未结算为 null。 */
   debrief: Debrief | null;
+  /** 服务端结算事件；只用于桥梁视觉状态，未结算为 null。 */
+  settled: Settlement | null;
   /** 双方就绪状态；来自 `room.seatChanged`，用于「就绪/取消就绪」的按钮文案。 */
   seats: { a: boolean; b: boolean } | null;
   /** 收到过的最大事件序号；断线重连时作为 `session.resume.lastSeq` 上报。 */
@@ -58,6 +66,7 @@ export const initialState: RoomState = {
   lastEvent: null,
   spoken: [],
   debrief: null,
+  settled: null,
   seats: null,
   lastSeq: 0,
   evicted: false,
@@ -137,6 +146,10 @@ export function applyServerEvent(state: RoomState, raw: unknown): RoomState {
     }
     case "debrief.ready": {
       return { ...base, roomId, debrief: message.payload.debrief, lastEvent: message.type };
+    }
+    case "bridge.settled": {
+      // 只记录服务端给的 outcome / reasonCode；界面不自行判断哪一段错
+      return { ...base, roomId, settled: message.payload, lastEvent: message.type };
     }
     case "view.sync":
     case "view.patch": {

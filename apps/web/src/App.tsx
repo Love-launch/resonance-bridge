@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LABEL_AI_SIMULATED,
   MAX_FREE_TEXT_CODE_POINTS,
@@ -10,6 +10,8 @@ import {
 import { useContentList, type ContentListState } from "./contentApi.js";
 import { useRoom, type SegmentChoice, type UseRoom } from "./useRoom.js";
 import type { RoomState } from "./roomState.js";
+import { BridgeScene } from "./BridgeScene.js";
+import { lastSpokenSignal, spokenSignal } from "./bridgeVisual.js";
 
 export function App() {
   const room = useRoom();
@@ -279,6 +281,33 @@ function Room({ view, state, room }: { view: RoleView; state: RoomState; room: U
     state.hashOk && view.actions.includes(action as RoleView["actions"][number]);
   const myReady = view.role === "a" ? (state.seats?.a ?? false) : (state.seats?.b ?? false);
   const [acked, setAcked] = useState(false);
+  const placedCount = view.publicSegments.filter((segment) => segment.choice !== null).length;
+
+  // 复述/提问的反馈是瞬时事件：AI 可能马上接话，不能只看「最后一条发言」
+  const [recentSignal, setRecentSignal] = useState<"ack" | "question" | null>(null);
+  const seenSpoken = useRef(0);
+
+  useEffect(() => {
+    if (state.spoken.length <= seenSpoken.current) {
+      seenSpoken.current = state.spoken.length;
+      return;
+    }
+    const fresh = state.spoken.slice(seenSpoken.current);
+    seenSpoken.current = state.spoken.length;
+    const hit = fresh.map((entry) => spokenSignal(view, entry)).find((kind) => kind === "ack" || kind === "question");
+    if (hit === "ack" || hit === "question") setRecentSignal(hit);
+  }, [state.spoken, view]);
+
+  useEffect(() => {
+    if (recentSignal === null) return;
+    const timer = window.setTimeout(() => setRecentSignal(null), 1300);
+    return () => window.clearTimeout(timer);
+  }, [recentSignal]);
+
+  // 瞬时信号优先；超时后回落到「最后一条发言」，减少动效时仍保留静态形状
+  const sceneSignal = recentSignal ?? lastSpokenSignal(view, state.spoken);
+  // 最近一次是提问卡时，轻推一下「需要说明依据」的线索；只是视觉提示
+  const hiddenNeedHit = sceneSignal === "question";
 
   return (
     <>
@@ -357,16 +386,28 @@ function Room({ view, state, room }: { view: RoleView; state: RoomState; room: U
         <h2>你的线索（只有你能看到）</h2>
         <ul className="clues" aria-label="你的线索，只有你能看到">
           {view.myClues.map((clue) => (
-            <li key={clue.id}>
+            <li
+              key={clue.id}
+              className={clue.requiresEvidence && hiddenNeedHit ? "clue-need-hit" : undefined}
+            >
               <p>{clue.text}</p>
               {clue.requiresEvidence && <span className="tag tag-evidence">需要说明依据</span>}
+              {clue.requiresEvidence && hiddenNeedHit && (
+                <span className="clue-halo" key={`halo-${state.spoken.length}`} aria-hidden="true" />
+              )}
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="card">
-        <h2>桥梁进度（公开信息）</h2>
+      <section className="card bridge-card">
+        <div className="section-head">
+          <h2>桥梁进度（公开信息）</h2>
+          <span className="muted">
+            {placedCount}/{view.publicSegments.length} 段已铺设
+          </span>
+        </div>
+        <BridgeScene view={view} settlement={state.settled} spoken={state.spoken} signal={sceneSignal} />
         <ol className="segments" aria-label="桥梁六段的公开进度">
           {view.publicSegments.map((segment) => (
             <li key={segment.index} className={segment.status === "confirmed" ? "confirmed" : undefined}>
@@ -418,14 +459,24 @@ function Room({ view, state, room }: { view: RoleView; state: RoomState; room: U
             </p>
           )}
           <ol className="transcript" aria-live="polite" aria-relevant="additions">
-            {state.spoken.map((entry, index) => (
-              <li key={`${entry.turn}-${index}`} data-testid={`spoken-${index}`}>
-                <span className={entry.from === "self" ? "who self" : "who peer"}>
-                  {entry.from === "self" ? "你" : view.peerStatus.ai ? "对方 · AI" : "对方"}
-                </span>
-                <span>{cardTextOf(view, entry.cardId) ?? entry.text ?? "（空发言）"}</span>
-              </li>
-            ))}
+            {state.spoken.map((entry, index) => {
+              const kind = entry.cardId
+                ? view.statementCards.find((card) => card.id === entry.cardId)?.kind
+                : undefined;
+              return (
+                <li
+                  key={`${entry.turn}-${index}`}
+                  data-testid={`spoken-${index}`}
+                  className={kind ? `spoken-${kind}` : undefined}
+                >
+                  <span className={entry.from === "self" ? "who self" : "who peer"}>
+                    {entry.from === "self" ? "你" : view.peerStatus.ai ? "对方 · AI" : "对方"}
+                  </span>
+                  <span>{cardTextOf(view, entry.cardId) ?? entry.text ?? "（空发言）"}</span>
+                  {kind === "ack" && <span className="echo-mark" aria-hidden="true" />}
+                </li>
+              );
+            })}
           </ol>
         </section>
       )}
