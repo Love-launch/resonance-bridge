@@ -31,14 +31,17 @@ export function App() {
   return (
     <main className="page">
       <header className="header">
-        <div>
-          <h1>共鸣之桥 · Resonance Bridge</h1>
+        <div className="brand">
+          <p className="eyebrow">沟通练习 · SIMULATED 模拟推演</p>
+          <h1>
+            共鸣之桥 <span className="brand-en">Resonance Bridge</span>
+          </h1>
           <p className="subtitle">两人各持一半线索，用受限的沟通方式把桥搭过河。</p>
         </div>
         <div className="header-side">
           {/* 陪练局的标识常驻顶栏，不提供关闭入口（架构 §1.1 C-3） */}
           {view?.peerStatus.ai && (
-            <span className="badge" data-testid="ai-header-badge">
+            <span className="badge badge-ai" data-testid="ai-header-badge">
               {view.labels.aiSimulated}
             </span>
           )}
@@ -233,7 +236,7 @@ function ScenePicker({
               >
                 <span className="scene-head">
                   <strong>{item.title}</strong>
-                  <span className="badge">SIMULATED</span>
+                  <span className="badge badge-sim">SIMULATED</span>
                 </span>
                 <span className="scene-meta">
                   {item.theme} · {item.difficulty} · 约 {item.estimatedMinutes} 分钟 · {item.turns} 回合
@@ -294,7 +297,7 @@ function Room({ view, state, room }: { view: RoleView; state: RoomState; room: U
             房间 <span data-testid="room-code">{state.code ?? "—"}</span>
           </h2>
           {/* 阶段是异步变化的，用 status 让读屏软件播报，而不是靠视觉轮询 */}
-          <span className="badge" data-testid="phase" role="status" aria-live="polite">
+          <span className="badge phase-badge" data-testid="phase" role="status" aria-live="polite">
             {phaseLabel(view.phase)}
           </span>
         </div>
@@ -356,7 +359,7 @@ function Room({ view, state, room }: { view: RoleView; state: RoomState; room: U
           {view.myClues.map((clue) => (
             <li key={clue.id}>
               <p>{clue.text}</p>
-              {clue.requiresEvidence && <span className="tag">需要说明依据</span>}
+              {clue.requiresEvidence && <span className="tag tag-evidence">需要说明依据</span>}
             </li>
           ))}
         </ul>
