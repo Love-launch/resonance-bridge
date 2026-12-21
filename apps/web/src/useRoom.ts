@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PROTOCOL_VERSION } from "@rb/protocol";
-import { applyServerEvent, initialState, type RoomState } from "./roomState.js";
+import { applyServerEvent, initialState, markEvicted, type RoomState } from "./roomState.js";
 import { actionId, ulid } from "./ulid.js";
 
 /**
@@ -103,12 +103,16 @@ export function useRoom(url: string = serverUrl()): UseRoom {
         setState((previous) => ({ ...previous, errors: ["收到无法解析的消息"].slice(-5) }));
       }
     });
-    socket.addEventListener("close", () => {
+    socket.addEventListener("close", (event) => {
       // 旧连接被主动替换时，不要把新连接的状态和队列带坏
       if (socketRef.current !== socket) return;
       // 断线时丢弃未发出的动作：重连后不该替玩家「补点」一次建房
       outboxRef.current = [];
-      setState((previous) => ({ ...previous, status: "closed" }));
+      // 4001 = 座位被同角色的新连接接管（服务端 core.resume）：这条连接已经作废，
+      // 重连只会再把另一边顶掉，所以直接进「被顶号」终态，不等于普通断线
+      setState((previous) =>
+        event.code === 4001 ? markEvicted(previous) : { ...previous, status: "closed" },
+      );
     });
   }, [url]);
 

@@ -40,6 +40,11 @@ export interface RoomState {
   seats: { a: boolean; b: boolean } | null;
   /** 收到过的最大事件序号；断线重连时作为 `session.resume.lastSeq` 上报。 */
   lastSeq: number;
+  /**
+   * 座位已被同角色的另一条连接接管（服务端以 4001 关闭本连接）。
+   * 置位后界面不再提供「重新连接」——重连只会把另一边顶掉，属于无谓操作。
+   */
+  evicted: boolean;
 }
 
 export const initialState: RoomState = {
@@ -55,10 +60,21 @@ export const initialState: RoomState = {
   debrief: null,
   seats: null,
   lastSeq: 0,
+  evicted: false,
 };
 
 export function verifyViewHash(view: RoleView): boolean {
   return computeViewHash(omitKey(view as unknown as Record<string, unknown>, "viewHash")) === view.viewHash;
+}
+
+/**
+ * 连接已被服务端以 4001 关闭（座位在别处恢复）。
+ *
+ * 这是**终态**：重连会再次把另一边顶掉，所以界面要把「重新连接」收起来，
+ * 只提示回另一个标签页继续。
+ */
+export function markEvicted(state: RoomState): RoomState {
+  return { ...state, status: "closed", evicted: true };
 }
 
 /**
@@ -136,6 +152,8 @@ export function applyServerEvent(state: RoomState, raw: unknown): RoomState {
         ...state,
         roomId,
         errors: [...state.errors, describeError(message.payload)].slice(-5),
+        // 错误先于 4001 关闭到达：先置位，界面不用等 close 事件才给出提示
+        ...(message.payload.reason === "SESSION_EVICTED" ? { evicted: true } : {}),
         lastEvent: message.type,
       };
     }

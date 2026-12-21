@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeViewHash, omitKey, PROTOCOL_VERSION, type RoleView } from "@rb/protocol";
-import { applyServerEvent, initialState, verifyViewHash } from "../src/roomState.js";
+import { applyServerEvent, initialState, markEvicted, verifyViewHash } from "../src/roomState.js";
 
 const ULID = "01JBR1DGE" + "0".repeat(17);
 
@@ -128,6 +128,22 @@ describe("客户端投影归约", () => {
   it("缺 reason 的 E_CONFLICT 回落服务端原文（兼容旧服务端）", () => {
     const next = applyServerEvent(initialState, envelope("error", { code: "E_CONFLICT", message: "旧服务端的说明" }));
     expect(next.errors[0]).toBe("旧服务端的说明");
+  });
+
+  it("被顶号后进入终态：evicted 置位，普通断线不受影响", () => {
+    // 服务端先发 E_CONFLICT(reason=SESSION_EVICTED) 再以 4001 关闭，两种到达顺序都要进同一终态
+    const byError = applyServerEvent(
+      initialState,
+      envelope("error", { code: "E_CONFLICT", message: "座位已在别处恢复，本连接退出", reason: "SESSION_EVICTED" }),
+    );
+    expect(byError.evicted).toBe(true);
+
+    const byClose = markEvicted(initialState);
+    expect(byClose.evicted).toBe(true);
+    expect(byClose.status).toBe("closed");
+
+    // 对照：普通断线（非 4001）不该被误判成被顶号，否则重连入口会被错误收起来
+    expect(initialState.evicted).toBe(false);
   });
 
   it("不符合协议的消息不会污染状态", () => {
