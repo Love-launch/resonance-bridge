@@ -7,6 +7,7 @@
 import { z } from "zod";
 import {
   ACTION_TYPES,
+  CONFLICT_REASONS,
   ERROR_CODES,
   LABEL_AI_SIMULATED,
   MAX_FREE_TEXT_CODE_POINTS,
@@ -264,6 +265,8 @@ export const errorPayloadSchema = z.strictObject({
   code: z.enum(ERROR_CODES),
   message: z.string().min(1).max(200),
   actionId: z.string().min(8).max(64).optional(),
+  /** 仅 `E_CONFLICT` 使用：区分「被顶号」「需重新加入」「换个 actionId 重发」。 */
+  reason: z.enum(CONFLICT_REASONS).optional(),
 });
 
 export const serverEventSchema = z.discriminatedUnion("type", [

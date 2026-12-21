@@ -35,6 +35,12 @@ function errorCode(events: ServerEvent[]): string | undefined {
   return (last?.payload as { code?: string } | undefined)?.code;
 }
 
+/** 最后一条错误里的 `reason`：`E_CONFLICT` 靠它区分「被顶号」与「需重新加入」。 */
+function errorReason(events: ServerEvent[]): string | undefined {
+  const last = [...events].reverse().find((event) => event.type === "error");
+  return (last?.payload as { reason?: string } | undefined)?.reason;
+}
+
 function errorCount(events: ServerEvent[]): number {
   return events.filter((event) => event.type === "error").length;
 }
@@ -263,6 +269,8 @@ describe("重连（session.resume）", () => {
 
     // 旧连接：先收到明确的错误，再被服务端关掉（区别「被顶号」与「网络断」）
     expect(errorCode(a.events)).toBe("E_CONFLICT");
+    // 同一错误码下的两种含义靠 reason 区分：这一条是「被顶号」，不是「序号领先」
+    expect(errorReason(a.events)).toBe("SESSION_EVICTED");
     expect(a.closed).toBe(true);
 
     // 旧连接已经没座位了：再发动作按未认证处理，不能和新连接抢同一座位
@@ -282,6 +290,7 @@ describe("重连（session.resume）", () => {
     const liar = recorder("conn-liar");
     server.handle(liar, envelope("session.resume", { credential, lastSeq: seq + 5 }));
     expect(errorCode(liar.events)).toBe("E_CONFLICT");
+    expect(errorReason(liar.events)).toBe("RESUME_AHEAD");
     expect(liar.events.some((event) => event.type === "view.sync")).toBe(false);
 
     server.handle(liar, { ...envelope("room.ready", { actionId: "act-liar-ready", ready: true }), roomId });

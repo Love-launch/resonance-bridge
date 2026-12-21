@@ -112,6 +112,8 @@ packages/testkit → packages/{protocol,engine}（仅测试用）
 - 座位与凭证绑定；一人一座；重连凭同一凭证恢复原座位。
 - **一人一座是强制的**（W6-5）：同一凭证再次 `session.resume` 时，服务端先让该座位上的旧连接退出——
   旧连接收到 `E_CONFLICT` 并被以 4001 关闭，绑定同时摘除，旧连接之后任何动作都是 `E_UNAUTHENTICATED`。
+  该错误带 `reason: "SESSION_EVICTED"`，与「序号领先」的 `reason: "RESUME_AHEAD"` 区分（W7-2，协议 §4.1），
+  客户端据此给出不同提示：被顶号提示回到另一个标签页，序号领先提示重新加入。
   不驱逐会出现两条连接共享一座位的写权限（复制标签页、旧 socket 未断干净）。
 - `session.resume` 的 `lastSeq` 用来判断本地投影是否可信：落后时由 `view.sync` 整份覆盖（§6.4），
   领先服务端时直接 `E_CONFLICT`，不建座位。
