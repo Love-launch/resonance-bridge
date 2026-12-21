@@ -63,6 +63,7 @@ CI 的 12 个检查各自对应一条本地命令，改完对应模块至少跑�
 | `test:content` | `pnpm test:content` | 内容包单测 |
 | `test:web` | `pnpm test:web` | 客户端归约、哈希校验、对比度 |
 | `e2e` | 见下 | Playwright 双浏览器整局、重连、隔离、可访问性 |
+| `docker:build` | `docker build -t resonance-bridge .` | 镜像能否构建（只 build 不 push；**未**接入必需检查） |
 
 端到端在仓库根目录跑（`e2e` job 的等价物）：
 
