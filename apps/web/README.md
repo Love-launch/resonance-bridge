@@ -12,7 +12,7 @@ React 19 + TypeScript + Vite 的浏览器客户端。
 ## 边界
 
 - **不做权威判定**：本地推断仅供界面反馈，最终以服务端事件为准
-- 不计算最终分数：分数由事件日志重算后下发
+- 不计算任何分数：计分不在产品里（ADR 0007），复盘只描述沟通方式，分数不进投影、不进事件
 - 不包含任何服务端密钥；构建产物中不得出现 `rb_sess_` 之类的凭证
 
 ## 关于 `dev/hotseat`
@@ -37,7 +37,7 @@ W2-2 已按 `RoleView.actions` 白名单开放玩法动作；W4 补齐场景选�
 | AI 陪练 | 「和 AI 陪练开局」；`peerStatus.ai` 驱动顶栏、消息流、结算三处标识 |
 | 单测 | `test/roomState.test.ts`（归约与哈希校验）、`test/contrast.test.ts`（配色对比度 ≥ 4.5:1） |
 | 双浏览器端到端 | `e2e/dual-browser.spec.ts`（整局：6+2 次发言、6 段指定、提交、复盘已读；`pnpm test:e2e`，根目录执行） |
-| 其他端到端 | `e2e/{scene-select,free-text,ai-partner,accessibility,compliance}.spec.ts`（场景选择、混合沟通与审核、单人陪练整局、可访问性、标识与声明） |
+| 其他端到端 | `e2e/{scene-select,free-text,ai-partner,accessibility,compliance,isolation,reconnect}.spec.ts`（场景选择、混合沟通与审核、单人陪练整局、可访问性、标识与声明、帧层 + 界面级信息隔离、断线重连） |
 
 自由文本由房间级开关控制（默认关闭），发送前会过一次服务端入站审核；被拦的内容不会进入对话记录，也不消耗回合。
 文案与标识的逐项核对见 [docs/compliance-checklist.md](../../docs/compliance-checklist.md)。
