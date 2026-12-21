@@ -69,3 +69,5 @@ pnpm install --frozen-lockfile
 
 代码以 [MIT](LICENSE) 发布。**项目名称「共鸣之桥 / Resonance Bridge」与标识不在许可范围内。**
 第三方依赖许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+<!-- gate-verification-2026-12-21: 临时标记，用于实测必需检查，验证后关闭且不合并 -->
