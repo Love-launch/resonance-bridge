@@ -269,6 +269,14 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 | `lastSeq > view.sync.seq` | `E_CONFLICT`，不建立座位——这份本地投影不可能由本房间产出 |
 | 同角色已有别的连接 | 旧连接收到 `E_CONFLICT` 并以 4001 关闭、绑定摘除，座位归新连接（§3.3 一人一座） |
 
+边界（W7-3，测试见 `apps/server/test/hardening.test.ts`）：
+
+- 领先判定是**严格大于**：`lastSeq === seq` 允许恢复，`lastSeq === seq + 1` 即拒。
+- 被拒的 `resume` 是**只读**的：不追加事件、不推进 `seq`、不驱逐现有连接，凭证仍可再用。
+  拒绝不是「回滚」，生产路径上不存在把房间状态退回某个序号的操作。
+- `seq` 单调递增、事件日志只追加；客户端 `lastSeq` 用 `Math.max` 只增不减（`apps/web/src/roomState.ts`）。
+  唯一的失效是房间空闲回收：房间码与凭证一起作废，只能重新建房。
+
 客户端侧（W5-2）：连接建立后**先补发 `session.resume`**（凭证 + 已见最大 `seq`），再补发断线期间
 攒下的动作——顺序反了那些动作会被判 `E_UNAUTHENTICATED`。重连入口常驻顶栏，断线后不必回入口页；
 主动「离开房间」会清掉本地凭证，之后不再自动认领座位。e2e 见 `apps/web/e2e/reconnect.spec.ts`。
