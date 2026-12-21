@@ -38,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           # 只检查产品面路径：规则说明类文档会引用错误写法，不该自伤
-          TARGETS="README.md docs/architecture.md docs/protocol.md docs/content-schema.json packages apps services"
+          TARGETS="README.md docs/architecture.md docs/protocol.md packages/content/schema packages apps services"
           if grep -rF 'AI 模拟（非真人）' $TARGETS 2>/dev/null; then
             echo "::error::发现括号版标签，应统一为「AI 模拟，非真人」"; exit 1
           fi

@@ -254,3 +254,35 @@ CI 里加了 `docker:build` job（`docker/build-push-action`，`push: false`）�
   `pnpm deploy --prod`，不在本版本范围；
 - 目前 `docker:build` **不在** `main-protection` 的 12 个必需检查里（ruleset 仍是 12 条 context）。
   要不要把它加进必过项，由仓库 owner 决定；加之前它失败不会阻塞合并。
+
+### 9.7 构建产物自包含（2026-12-21 线上事故修复）
+
+Render 部署曾直接退出：
+
+```text
+Error: ENOENT: no such file or directory, open '/app/docs/content-schema.json'
+    at file:///app/packages/content/dist/validate.js:16:27
+```
+
+原因：`packages/content` 在**模块加载时**读取 `../../../docs/content-schema.json`，而线上只带构建产物、
+没有仓库 `docs/` 目录；`content/*.json` 也是按源码目录相对路径读取，属于同一类隐患。
+
+现在的约定：
+
+| 资产 | 唯一真源 | 构建时 | 运行时解析 |
+| --- | --- | --- | --- |
+| 内容 schema | `packages/content/schema/content-schema.json` | `pnpm build` 复制到 `dist/schema/` | `import.meta.url` → `dist/schema/…` |
+| 五个场景 | `packages/content/content/*.json` | 复制到 `dist/content/` | `import.meta.url` → `dist/content/` |
+
+- 运行时**不读** `docs/`，也**不依赖**进程工作目录（CWD 可以是任意目录）；
+- 直接跑源码（vitest）时 dist 里还没有副本，会自动回落到源码旁的 `schema/` 与 `content/`；
+- 防回归：`packages/content/test/assets.test.ts`（dist 内路径 + 仓库外 CWD 加载五个场景）、
+  `apps/server/test/startup.test.ts`（从 `/tmp` 启动 `apps/server/dist/index.js`，只允许读构建产物，`/healthz` 必须 ok）。
+
+自检（无需 docs）：
+
+```bash
+mv docs /tmp/docs-hidden          # 模拟线上镜像
+cd /tmp && RB_STATIC_DIR=<repo>/apps/web/dist PORT=8787 node <repo>/apps/server/dist/index.js
+curl -fsS http://localhost:8787/healthz   # {"ok":true,...}
+```

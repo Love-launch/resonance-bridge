@@ -285,7 +285,7 @@ reduce(state: GameState, action: Action, ctx: ReduceCtx): ReduceResult
 
 ## 7. 内容与场景
 
-- 内容以 JSON 形式存放在 `packages/content`，由 [content-schema.json](content-schema.json) 校验。
+- 内容以 JSON 形式存放在 `packages/content`，由 [content-schema.json](../packages/content/schema/content-schema.json) 校验。
 - 每个场景必须声明 `simulated: true`、`schemaVersion`、`contentVersion`；缺失即校验失败。
 - 线索按角色分片：`roles.a.clues` 与 `roles.b.clues` 不得有交集（CI 校验）。
 - 线索可声明 `constraint{segment, choice}`：这是**结构性约束**，服务端据此推导唯一解。

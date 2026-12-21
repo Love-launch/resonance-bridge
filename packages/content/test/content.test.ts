@@ -9,7 +9,7 @@ function bundled(): ContentDocument {
 }
 
 describe("内容校验", () => {
-  it("仓库内所有内容都通过 docs/content-schema.json + 跨字段规则", () => {
+  it("仓库内所有内容都通过 schema/content-schema.json + 跨字段规则", () => {
     expect(listContentIds()).toContain("bridge-01");
     for (const { id, result } of loadAllContent()) {
       expect(result.ok, `${id}: ${result.ok ? "" : result.errors.join("; ")}`).toBe(true);

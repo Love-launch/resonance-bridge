@@ -1,5 +1,5 @@
 /**
- * 内容校验：以 docs/content-schema.json 为唯一真源（Ajv 2020-12），
+ * 内容校验：以 `packages/content/schema/content-schema.json` 为唯一真源（Ajv 2020-12），
  * 再补四类 JSON Schema 表达不了的跨字段规则：
  *
  * 1. 线索 id 全局唯一；
@@ -10,11 +10,20 @@
  */
 
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { ContentDocument } from "./types.js";
 
-export const SCHEMA_PATH = fileURLToPath(new URL("../../../docs/content-schema.json", import.meta.url));
+/**
+ * schema 随构建产物发布：`pnpm build` 会把它复制到 `dist/schema/`，
+ * 这里用 `import.meta.url` 解析，**不依赖 CWD，也不依赖仓库 `docs/` 目录**
+ * （线上镜像只带构建产物，`docs/` 经常不存在）。
+ * 直接跑源码（vitest）时 dist 里还没有副本，回落到源码旁的 `schema/`。
+ */
+const schemaInDist = fileURLToPath(new URL("./schema/content-schema.json", import.meta.url));
+const schemaInSource = fileURLToPath(new URL("../schema/content-schema.json", import.meta.url));
+
+export const SCHEMA_PATH = existsSync(schemaInDist) ? schemaInDist : schemaInSource;
 
 const ajv = new Ajv2020({ allErrors: true, strict: true });
 const schema = JSON.parse(readFileSync(SCHEMA_PATH, "utf8")) as object;
